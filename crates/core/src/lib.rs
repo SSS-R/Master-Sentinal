@@ -2,6 +2,7 @@
 //! which readings mean trouble, and how to write that down.
 
 pub mod brand;
+#[cfg(any(test, feature = "demo"))]
 pub mod demo;
 pub mod events;
 pub mod fmt;
