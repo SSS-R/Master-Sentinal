@@ -292,12 +292,18 @@ impl CrashKind {
 pub struct CrashEvent {
     pub at: Unix,
     pub kind: CrashKind,
-    /// The app, the drive or the stop code.
+    /// The app, the drive or the stop code. Empty when it is the whole PC.
     pub subject: String,
     pub detail: String,
     /// `System / Microsoft-Windows-WER-SystemErrorReporting / 1001`
     pub source: String,
     pub stop_code: Option<u32>,
+}
+
+impl CrashEvent {
+    pub fn title(&self) -> String {
+        if self.subject.is_empty() { self.kind.label().into() } else { format!("{}: {}", self.kind.label(), self.subject) }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

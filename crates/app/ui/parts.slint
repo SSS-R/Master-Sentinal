@@ -1,0 +1,275 @@
+import { Palette, Button } from "std-widgets.slint";
+
+export enum Tone { plain, muted, warning, critical }
+
+export enum Page { overview, live, drives, crashes, security, network, startup, hardware, history, repair, settings }
+
+export struct FindingRow {
+    tone: Tone,
+    label: string,
+    title: string,
+    detail: string,
+    action: string,
+    evidence: string,
+    page: Page,
+    page-name: string,
+}
+
+// One line of a page: what, its value, and a remark. `path` offers to show a file.
+export struct Fact {
+    label: string,
+    value: string,
+    note: string,
+    tone: Tone,
+    path: string,
+}
+
+export struct Section {
+    title: string,
+    note: string,
+    facts: [Fact],
+}
+
+export struct Meter {
+    label: string,
+    value: string,
+    note: string,
+    // 0 to 100
+    percent: float,
+    tone: Tone,
+    points: [float],
+}
+
+export struct AttributeRow {
+    id: string,
+    name: string,
+    value: string,
+    limit: string,
+    meaning: string,
+    tone: Tone,
+}
+
+export struct DriveView {
+    name: string,
+    facts: string,
+    verdict: string,
+    tone: Tone,
+    has-limits: bool,
+    attributes: [AttributeRow],
+}
+
+export struct EventRow {
+    when: string,
+    title: string,
+    detail: string,
+    source: string,
+    tone: Tone,
+}
+
+export struct Day {
+    label: string,
+    system: int,
+    other: int,
+}
+
+export enum ToolState { ready, running, done, blocked }
+
+export struct ToolRow {
+    id: int,
+    name: string,
+    purpose: string,
+    changes: string,
+    duration: string,
+    verb: string,
+    takes-volume: bool,
+    state: ToolState,
+    // Below 0 when the tool does not say how far it is.
+    progress: float,
+    result: string,
+    tone: Tone,
+}
+
+export struct ToolGroup {
+    title: string,
+    note: string,
+    run-all: bool,
+    tools: [ToolRow],
+}
+
+export global Look {
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <color> page: dark ? #1b1d1f : #fcfcfb;
+    out property <color> side: dark ? #141617 : #f2f2ef;
+    out property <color> ink: dark ? #eceeef : #1a1c1e;
+    out property <color> soft: dark ? #a3a9ad : #5c6266;
+    out property <color> line: dark ? #ffffff1c : #0000001a;
+    out property <color> hover: dark ? #ffffff10 : #0000000b;
+    out property <color> trace: dark ? #58c4d4 : #0b7285;
+    out property <color> second-trace: dark ? #b9a5f0 : #6741a8;
+    out property <color> warning: dark ? #f0b357 : #8f5300;
+    out property <color> critical: dark ? #ff8b80 : #b3261e;
+
+    public pure function ink-for(tone: Tone) -> color {
+        tone == Tone.critical ? critical : tone == Tone.warning ? warning : tone == Tone.muted ? soft : ink
+    }
+    public pure function trace-for(tone: Tone) -> color {
+        tone == Tone.critical ? critical : tone == Tone.warning ? warning : trace
+    }
+}
+
+export global Draw {
+    // SVG path of a line through `points` (0 to 100), drawn into the given size.
+    // A negative point is a gap.
+    pure callback line([float], length, length) -> string;
+}
+
+export component Words inherits Text {
+    in property <Tone> tone;
+    color: Look.ink-for(tone);
+    wrap: word-wrap;
+    vertical-alignment: center;
+}
+
+export component Small inherits Words {
+    font-size: 12px;
+    tone: Tone.muted;
+}
+
+export component Rule inherits Rectangle {
+    height: 1px;
+    background: Look.line;
+}
+
+// A text button for the less important actions.
+export component Link inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked <=> touch.clicked;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    height: 24px;
+    min-width: label.preferred-width;
+    border-radius: 3px;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Look.ink;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-enabled: enabled;
+    accessible-action-default => { touch.clicked(); }
+
+    label := Text {
+        x: 0;
+        text: root.text;
+        color: Look.trace;
+        opacity: root.enabled ? 1 : 0.5;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        x: 0;
+        y: parent.height - 4px;
+        width: label.preferred-width;
+        height: 1px;
+        background: Look.trace;
+        visible: touch.has-hover;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                touch.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+export component Trace inherits Rectangle {
+    in property <[float]> points;
+    in property <color> ink: Look.trace;
+    in property <length> thickness: 1.5px;
+    clip: true;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: self.width / 1px;
+        viewbox-height: self.height / 1px;
+        commands: Draw.line(root.points, self.width, self.height);
+        stroke: root.ink;
+        stroke-width: root.thickness;
+    }
+}
+
+export component Bar inherits Rectangle {
+    in property <float> percent;
+    in property <Tone> tone;
+    height: 4px;
+    background: Look.line;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.percent / 100, 0, 1);
+        background: Look.trace-for(root.tone);
+    }
+}
+
+export component Heading inherits Words {
+    font-size: 16px;
+    font-weight: 600;
+    accessible-role: text;
+}
+
+export component FactLine inherits Rectangle {
+    in property <Fact> fact;
+    callback show-file(string);
+    HorizontalLayout {
+        padding-top: 7px;
+        padding-bottom: 7px;
+        spacing: 16px;
+        Words {
+            width: 210px;
+            text: root.fact.label;
+            tone: Tone.muted;
+            vertical-alignment: top;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Words {
+                text: root.fact.value;
+                tone: root.fact.tone;
+            }
+            if root.fact.note != "": Small { text: root.fact.note; }
+        }
+        if root.fact.path != "": Link {
+            text: "Show file";
+            clicked => { root.show-file(root.fact.path); }
+        }
+    }
+}
+
+export component SectionView inherits VerticalLayout {
+    in property <Section> section;
+    callback show-file(string);
+    Heading { text: root.section.title; }
+    if root.section.note != "": VerticalLayout {
+        padding-top: 4px;
+        Words {
+            text: root.section.note;
+            tone: Tone.muted;
+        }
+    }
+    VerticalLayout {
+        padding-top: 6px;
+        for fact in root.section.facts: VerticalLayout {
+            Rule { }
+            FactLine {
+                fact: fact;
+                show-file(path) => { root.show-file(path); }
+            }
+        }
+    }
+}

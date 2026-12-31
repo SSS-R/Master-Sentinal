@@ -1,0 +1,38 @@
+[package]
+name = "sentinal-app"
+description = "The Master Sentinal window."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "sentinal_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "MasterSentinal"
+path = "src/main.rs"
+
+[dependencies]
+sentinal-core.workspace = true
+
+[dependencies.slint]
+version = "1.19"
+default-features = false
+features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility"]
+
+[target.'cfg(windows)'.dependencies]
+sentinal-win.workspace = true
+
+[dev-dependencies]
+sentinal-core = { workspace = true, features = ["demo"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[build-dependencies]
+slint-build = "1.19"
+winresource = "0.1"
+
+[lints]
+workspace = true

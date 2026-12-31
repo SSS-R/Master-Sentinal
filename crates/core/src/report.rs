@@ -19,6 +19,14 @@ pub struct Report<'a> {
     pub anonymous: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    Html,
+    Markdown,
+    Csv,
+    Json,
+}
+
 type Rows = Vec<(String, String)>;
 
 fn row(label: &str, value: impl Into<String>) -> (String, String) {
@@ -63,12 +71,7 @@ pub fn sections(snapshot: &Snapshot) -> Vec<(&'static str, Rows)> {
     storage.extend(rows(&deep.drives, |drives| drives.iter().map(|d| (drive_name(d), describe_drive(d))).collect()));
 
     let crashes = rows(&deep.crashes, |log| {
-        let mut r: Rows = log
-            .events
-            .iter()
-            .take(25)
-            .map(|e| (fmt::date_time(e.at), format!("{}: {}. {}", e.kind.label(), e.subject, e.detail)))
-            .collect();
+        let mut r: Rows = log.events.iter().take(25).map(|e| (fmt::date_time(e.at), format!("{}. {}", e.title(), e.detail))).collect();
         if r.is_empty() {
             r.push(row("Last days", format!("Nothing recorded in {} days", log.days)));
         }
@@ -194,8 +197,17 @@ impl Report<'_> {
         )
     }
 
+    pub fn write(&self, format: Format) -> String {
+        match format {
+            Format::Html => self.html(),
+            Format::Markdown => self.markdown(),
+            Format::Csv => self.csv(),
+            Format::Json => self.json(),
+        }
+    }
+
     /// Fits a forum post: findings, then the facts in one collapsed block.
-    pub fn markdown(&self) -> String {
+    fn markdown(&self) -> String {
         let mut out = format!("**{}**\n\n{}\n", self.diagnosis.headline(), self.stamp());
         for f in &self.diagnosis.findings {
             write!(out, "\n- **{}** ({})\n", md(&f.title), f.severity.label()).unwrap();
@@ -212,7 +224,7 @@ impl Report<'_> {
         out
     }
 
-    pub fn csv(&self) -> String {
+    fn csv(&self) -> String {
         let mut out = String::from("Section,Item,Value\r\n");
         let mut line = |cells: [&str; 3]| out.push_str(&(cells.map(csv_cell).join(",") + "\r\n"));
         line(["Report", "Made", &self.stamp()]);
@@ -233,7 +245,7 @@ impl Report<'_> {
         out
     }
 
-    pub fn json(&self) -> String {
+    fn json(&self) -> String {
         #[derive(Serialize)]
         struct Output<'a> {
             app: &'a str,
@@ -254,7 +266,7 @@ impl Report<'_> {
         .unwrap_or_default()
     }
 
-    pub fn html(&self) -> String {
+    fn html(&self) -> String {
         let mut body = String::new();
         write!(body, "<h1>{}</h1><p class=stamp>{}</p>", esc(&self.diagnosis.headline()), esc(&self.stamp())).unwrap();
         for f in &self.diagnosis.findings {

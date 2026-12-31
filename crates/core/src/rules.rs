@@ -286,6 +286,7 @@ fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Fin
                 }
                 for (id, what) in [
                     (5, "bad spots already replaced with spares"),
+                    (187, "reads that failed even after error correction"),
                     (197, "spots it cannot read right now"),
                     (198, "bad spots found by its own scan"),
                 ] {
@@ -380,7 +381,11 @@ fn crashes(deep: &Deep, now: Unix, out: &mut Vec<Finding>) {
     let Some(log) = deep.crashes.ok() else { return };
     let of = |kinds: &[CrashKind]| log.events.iter().filter(|e| kinds.contains(&e.kind)).collect::<Vec<_>>();
     let list = |events: &[&CrashEvent]| {
-        let mut lines: Vec<_> = events.iter().take(4).map(|e| format!("{}: {}", fmt::date_time(e.at), e.subject)).collect();
+        let mut lines: Vec<_> = events
+            .iter()
+            .take(4)
+            .map(|e| format!("{}: {}", fmt::date_time(e.at), if e.subject.is_empty() { e.kind.label() } else { &e.subject }))
+            .collect();
         if events.len() > 4 {
             lines.push(format!("and {} more", events.len() - 4));
         }
@@ -488,7 +493,7 @@ fn times(count: usize) -> String {
 }
 
 /// `Drive 2` from the event log becomes the drive's model where it is known.
-fn name_drive(deep: &Deep, subject: &str) -> String {
+pub fn name_drive(deep: &Deep, subject: &str) -> String {
     let index = subject.strip_prefix("Drive ").and_then(|n| n.parse::<u32>().ok());
     let known = deep.drives.ok().into_iter().flatten().find(|d| Some(d.index) == index);
     known.map_or_else(|| subject.to_owned(), drive_name)

@@ -102,13 +102,13 @@ pub fn classify(event: &RawEvent) -> Option<CrashEvent> {
             } else if held {
                 (
                     CrashKind::HeldPowerButton,
-                    "This PC".into(),
+                    String::new(),
                     "The power button was held until the PC went off. People do this when it has frozen.".into(),
                 )
             } else {
                 (
                     CrashKind::PowerLoss,
-                    "This PC".into(),
+                    String::new(),
                     "The PC stopped without shutting down and without a blue screen. Windows had no time to record why.".into(),
                 )
             }

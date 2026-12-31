@@ -1,7 +1,8 @@
 //! The product's name and addresses, in one place.
 //!
-//! Renaming the product means changing this file, `[package.metadata.brand]`
-//! in `crates/app/Cargo.toml` (the exe's version resource) and the README.
+//! Renaming the product means changing this file, the exe's name in
+//! `crates/app/Cargo.toml`, its version details in `crates/app/build.rs`, and
+//! the README.
 
 pub const PRODUCT: &str = "Master Sentinal";
 pub const TAGLINE: &str = "Find out what is wrong with your PC";

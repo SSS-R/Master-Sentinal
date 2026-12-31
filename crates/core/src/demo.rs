@@ -191,7 +191,7 @@ fn deep(now: Unix) -> Deep {
         crashes: Probe::Ok(CrashLog {
             days: 30,
             events: vec![
-                crash(0, 5, CrashKind::PowerLoss, "This PC", lost, None),
+                crash(0, 5, CrashKind::PowerLoss, "", lost, None),
                 crash(0, 6, CrashKind::DiskError, "Drive 1", repeated, None),
                 crash(1, 2, CrashKind::BlueScreen, "", "", Some(0x7A)),
                 crash(1, 3, CrashKind::DiskError, "Drive 1", "The drive has a bad block.", None),

@@ -14,7 +14,7 @@ fn main() {
 #[cfg(windows)]
 mod windows {
     use sentinal_core::model::Snapshot;
-    use sentinal_core::report::Report;
+    use sentinal_core::report::{Format, Report};
     use sentinal_core::rules::{self, Severity};
     use sentinal_core::settings::Settings;
     use sentinal_core::{brand, fmt, redact};
@@ -38,23 +38,14 @@ Without options, prints what is wrong with this PC and what to do about it.
 Exit code: 0 no problems, 1 problems, 2 problems to act on now, 3 wrong use.
 Some checks need an elevated prompt; the output names the ones that did not run.";
 
-    #[derive(PartialEq)]
-    enum Format {
-        Text,
-        Json,
-        Markdown,
-        Html,
-        Csv,
-    }
-
     pub fn run() -> i32 {
-        let (mut format, mut names, mut network) = (Format::Text, false, false);
+        let (mut format, mut names, mut network) = (None, false, false);
         for argument in std::env::args().skip(1) {
             match argument.as_str() {
-                "--json" => format = Format::Json,
-                "--markdown" => format = Format::Markdown,
-                "--html" => format = Format::Html,
-                "--csv" => format = Format::Csv,
+                "--json" => format = Some(Format::Json),
+                "--markdown" => format = Some(Format::Markdown),
+                "--html" => format = Some(Format::Html),
+                "--csv" => format = Some(Format::Csv),
                 "--names" => names = true,
                 "--network" => network = true,
                 "--version" => {
@@ -86,13 +77,7 @@ Some checks need an elevated prompt; the output names the ones that did not run.
         let made_at = fmt::now();
         let diagnosis = rules::diagnose(&snapshot, &Settings::default(), &[], made_at);
         let report = Report { made_at, snapshot: &snapshot, diagnosis: &diagnosis, tools: &[], anonymous: !names };
-        let text = match format {
-            Format::Json => report.json(),
-            Format::Markdown => report.markdown(),
-            Format::Html => report.html(),
-            Format::Csv => report.csv(),
-            Format::Text => plain(&diagnosis),
-        };
+        let text = format.map_or_else(|| plain(&diagnosis), |format| report.write(format));
         // A closed pipe, as in `sentinal | more`, is not an error.
         let _ = writeln!(std::io::stdout(), "{text}");
         match diagnosis.worst() {

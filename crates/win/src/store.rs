@@ -20,6 +20,7 @@ const INVENTORY: &str = "inventory.json";
 const CHANGES: &str = "changes.jsonl";
 const KEEP_CHANGES: usize = 500;
 
+#[derive(Clone)]
 pub struct Store(PathBuf);
 
 impl Store {

@@ -167,8 +167,8 @@ const LONGEST: Duration = Duration::from_secs(8);
 const DOWNLOAD_BYTES: u32 = 100_000_000;
 const UPLOAD_BYTES: u32 = 50_000_000;
 
-/// A WinHTTP handle. Children are closed before their parents, in the reverse
-/// of the order in which `request` makes them.
+/// A WinHTTP handle. `request` returns parents before children, and Rust drops
+/// them in reverse.
 struct Http(*mut c_void);
 
 impl Drop for Http {
@@ -199,12 +199,12 @@ fn request(verb: &str, path: &str) -> Result<(Http, Http, Http)> {
             std::ptr::null(),
             WINHTTP_FLAG_SECURE,
         ))?;
-        Ok((request, connection, session))
+        Ok((session, connection, request))
     }
 }
 
 fn measure_download() -> Result<f64> {
-    let (request, _connection, _session) = request("GET", &format!("/__down?bytes={DOWNLOAD_BYTES}"))?;
+    let (_session, _connection, request) = request("GET", &format!("/__down?bytes={DOWNLOAD_BYTES}"))?;
     let mut buffer = vec![0u8; 256 * 1024];
     // SAFETY: the buffer is valid for the length passed with it.
     unsafe {
@@ -224,7 +224,7 @@ fn measure_download() -> Result<f64> {
 }
 
 fn measure_upload() -> Result<f64> {
-    let (request, _connection, _session) = request("POST", "/__up")?;
+    let (_session, _connection, request) = request("POST", "/__up")?;
     let chunk = vec![0u8; 256 * 1024];
     // SAFETY: the chunk is valid for the length passed with it.
     unsafe {

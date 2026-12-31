@@ -60,7 +60,10 @@ fn open(adapter: &IDXGIAdapter1) -> Option<Gpu> {
     // is initialised and outlives its call.
     unsafe {
         let info = adapter.GetDesc1().ok()?;
-        if info.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0 {
+        // On a PC without a graphics card, Windows lists its software renderer
+        // without that flag.
+        let is_software = info.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0 || (info.VendorId, info.DeviceId) == (0x1414, 0x8c);
+        if is_software {
             return None;
         }
         let mut request = D3DKMT_OPENADAPTERFROMLUID { AdapterLuid: info.AdapterLuid, ..Default::default() };

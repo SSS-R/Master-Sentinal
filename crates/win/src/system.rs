@@ -7,13 +7,15 @@ use sentinal_core::redact::Identity;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, WAIT_ABANDONED, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, WAIT_ABANDONED, WAIT_OBJECT_0};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::SystemInformation::{GetSystemDirectoryW, GetWindowsDirectoryW};
 use windows::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{FileSaveDialog, IFileSaveDialog, IsUserAnAdmin, SIGDN_FILESYSPATH, ShellExecuteW};
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, GetForegroundWindow, IsIconic, SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow,
+};
 use windows::core::{PCWSTR, Result, w};
 
 pub fn is_elevated() -> bool {
@@ -93,9 +95,23 @@ impl SingleInstance {
     }
 }
 
-/// Asks where to save. `kinds` are (label, extension); the answer names the
+/// Puts this app's own window in front of the others.
+pub fn bring_to_front() {
+    let title = wide(brand::PRODUCT);
+    // SAFETY: the title is NUL-terminated; a window that is gone is an error, not a fault.
+    unsafe {
+        if let Ok(window) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) {
+            if IsIconic(window).as_bool() {
+                let _ = ShowWindow(window, SW_RESTORE);
+            }
+            let _ = SetForegroundWindow(window);
+        }
+    }
+}
+
+/// Asks where to save, in front of the window that is in use. `kinds` are (label, extension); the answer names the
 /// chosen kind by its position.
-pub fn save_dialog(owner: isize, name: &str, kinds: &[(&str, &str)]) -> Option<(PathBuf, usize)> {
+pub fn save_dialog(name: &str, kinds: &[(&str, &str)]) -> Option<(PathBuf, usize)> {
     let _com = Com::start();
     let labels: Vec<_> = kinds.iter().map(|(label, extension)| (wide(label), wide(&format!("*.{extension}")))).collect();
     let filters: Vec<_> =
@@ -108,7 +124,7 @@ pub fn save_dialog(owner: isize, name: &str, kinds: &[(&str, &str)]) -> Option<(
             dialog.SetFileTypes(&filters)?;
             dialog.SetDefaultExtension(PCWSTR(extension.as_ptr()))?;
             dialog.SetFileName(PCWSTR(name.as_ptr()))?;
-            dialog.Show(Some(HWND(owner as *mut _)))?;
+            dialog.Show(Some(GetForegroundWindow()))?;
             let path = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
             let text = path.to_string().unwrap_or_default();
             CoTaskMemFree(Some(path.0.cast()));

@@ -19,7 +19,7 @@ mod updates;
 pub use live::LiveReader;
 pub use network::{SpeedTest, speed_test, test_connection};
 pub use store::{Store, inventory};
-pub use system::{SingleInstance, identity, is_elevated, open, restart_elevated, reveal_in_explorer, save_dialog};
+pub use system::{SingleInstance, bring_to_front, identity, is_elevated, open, restart_elevated, reveal_in_explorer, save_dialog};
 pub use toolrunner::{Running, run_tool};
 pub use tray::{Tray, TrayEvent};
 

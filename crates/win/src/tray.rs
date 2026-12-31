@@ -50,6 +50,9 @@ impl Tray {
                 taskbar_created: unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) },
             }));
             let window = create_window();
+            if let Some(window) = window {
+                accept_from_lower_rights(window);
+            }
             let _ = sender.send(window.map(|w| w.0 as isize));
             let mut message = MSG::default();
             // SAFETY: the usual message loop of the thread that owns the window.
@@ -89,7 +92,13 @@ impl Drop for Tray {
 /// Brings the copy that is already running to the front.
 pub fn wake_other_copy() -> bool {
     // SAFETY: constant strings; posting to a window that may be gone fails cleanly.
-    unsafe { FindWindowW(CLASS, PCWSTR::null()).is_ok_and(|w| PostMessageW(Some(w), WAKE, WPARAM(0), LPARAM(0)).is_ok()) }
+    unsafe {
+        let Ok(window) = FindWindowW(CLASS, PCWSTR::null()) else { return false };
+        // This copy was just started by the user, so it may hand on the right
+        // to come to the front.
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+        PostMessageW(Some(window), WAKE, WPARAM(0), LPARAM(0)).is_ok()
+    }
 }
 
 fn create_window() -> Option<HWND> {
@@ -98,6 +107,17 @@ fn create_window() -> Option<HWND> {
         let instance = GetModuleHandleW(None).ok()?.into();
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(on_message), hInstance: instance, lpszClassName: CLASS, ..Default::default() });
         CreateWindowExW(WINDOW_EX_STYLE(0), CLASS, CLASS, WS_OVERLAPPED, 0, 0, 0, 0, None, None, Some(instance), None).ok()
+    }
+}
+
+/// When this app runs as administrator, Windows holds back messages from
+/// normal programs. These two carry no data: one opens the window, the other
+/// is Explorer saying that it restarted.
+fn accept_from_lower_rights(window: HWND) {
+    let taskbar_created = STATE.with_borrow(|s| s.as_ref().map_or(0, |s| s.taskbar_created));
+    for message in [WAKE, taskbar_created] {
+        // SAFETY: the window belongs to this thread.
+        let _ = unsafe { ChangeWindowMessageFilterEx(window, message, MSGFLT_ALLOW, None) };
     }
 }
 
