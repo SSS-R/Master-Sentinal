@@ -47,16 +47,6 @@ impl<T> Probe<T> {
             Probe::Failed(why) => Some(format!("Could not be read: {why}")),
         }
     }
-
-    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Probe<U> {
-        match self {
-            Probe::Pending => Probe::Pending,
-            Probe::Ok(value) => Probe::Ok(f(value)),
-            Probe::NeedsAdmin(s) => Probe::NeedsAdmin(s),
-            Probe::Unsupported(s) => Probe::Unsupported(s),
-            Probe::Failed(s) => Probe::Failed(s),
-        }
-    }
 }
 
 impl<T, E: std::fmt::Display> From<Result<T, E>> for Probe<T> {

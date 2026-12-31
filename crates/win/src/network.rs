@@ -57,12 +57,9 @@ fn adapters() -> Result<Network> {
     // `buffer`, which lives until the end of this function.
     while let Some(adapter) = unsafe { next.as_ref() } {
         next = adapter.Next;
-        let kind = match adapter.IfType {
-            IF_TYPE_ETHERNET_CSMACD => "Wired",
-            IF_TYPE_IEEE80211 => "Wi-Fi",
-            IF_TYPE_WWANPP | IF_TYPE_WWANPP2 => "Mobile",
-            _ => continue,
-        };
+        if !matches!(adapter.IfType, IF_TYPE_ETHERNET_CSMACD | IF_TYPE_IEEE80211 | IF_TYPE_WWANPP | IF_TYPE_WWANPP2) {
+            continue;
+        }
         // SAFETY: as above.
         unsafe {
             let up = adapter.OperStatus == IfOperStatusUp;
@@ -70,7 +67,6 @@ fn adapters() -> Result<Network> {
                 name: from_pointer(adapter.FriendlyName.0),
                 description: from_pointer(adapter.Description.0),
                 up,
-                kind: kind.into(),
                 link_bps: if up && adapter.ReceiveLinkSpeed != u64::MAX { adapter.ReceiveLinkSpeed } else { 0 },
             });
             if up {

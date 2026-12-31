@@ -22,7 +22,6 @@ pub fn hardware() -> Probe<Hardware> {
     };
     if let Ok(key) = LOCAL_MACHINE.open(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") {
         hw.cpu_name = key.get_string("ProcessorNameString").unwrap_or_default().trim().to_owned();
-        hw.base_clock_mhz = key.get_u32("~MHz").unwrap_or(0);
     }
     // SAFETY: no pointers involved.
     hw.threads = unsafe { GetActiveProcessorCount(ALL_PROCESSOR_GROUPS) };
@@ -78,7 +77,6 @@ pub fn windows_info() -> Probe<WindowsInfo> {
             build,
             revision: key.get_u32("UBR").unwrap_or(0),
             edition_id: key.get_string("EditionID").unwrap_or_default(),
-            installed_at: key.get_u32("InstallDate").ok().map(i64::from),
             fast_startup: LOCAL_MACHINE
                 .open(r"SYSTEM\CurrentControlSet\Control\Session Manager\Power")
                 .and_then(|k| k.get_u32("HiberbootEnabled"))

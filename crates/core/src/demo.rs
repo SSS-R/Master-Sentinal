@@ -109,10 +109,8 @@ fn deep(now: Unix) -> Deep {
             cpu_name: "AMD Ryzen 5 7600 6-Core Processor".into(),
             cores: 6,
             threads: 12,
-            base_clock_mhz: 3801,
             board_maker: "ASUSTeK COMPUTER INC.".into(),
             board_model: "TUF GAMING B650-PLUS".into(),
-            bios_maker: "American Megatrends Inc.".into(),
             bios_version: "1654".into(),
             bios_date: "08/03/2023".into(),
             memory_slots: 4,
@@ -135,7 +133,6 @@ fn deep(now: Unix) -> Deep {
             build: 26200,
             revision: 7462,
             edition_id: "Professional".into(),
-            installed_at: Some(now - 400 * DAY),
             fast_startup: Some(true),
         }),
         drives: Probe::Ok(vec![
@@ -221,16 +218,9 @@ fn deep(now: Unix) -> Deep {
                     name: "Ethernet".into(),
                     description: "Realtek Gaming 2.5GbE Family Controller".into(),
                     up: true,
-                    kind: "Wired".into(),
                     link_bps: 1_000_000_000,
                 },
-                Adapter {
-                    name: "Wi-Fi".into(),
-                    description: "MediaTek Wi-Fi 6E MT7922".into(),
-                    up: false,
-                    kind: "Wi-Fi".into(),
-                    link_bps: 0,
-                },
+                Adapter { name: "Wi-Fi".into(), description: "MediaTek Wi-Fi 6E MT7922".into(), up: false, link_bps: 0 },
             ],
             gateways: vec!["192.168.0.1".into()],
             dns_servers: vec!["192.168.0.1".into()],
@@ -239,12 +229,7 @@ fn deep(now: Unix) -> Deep {
         }),
         security: Security {
             antivirus: Probe::Ok(vec![AntivirusProduct { name: "Windows Defender".into(), active: true, up_to_date: true }]),
-            defender: Probe::Ok(Defender {
-                antivirus_on: Some(true),
-                real_time_on: Some(true),
-                signature_age_days: Some(0),
-                mode: "Normal".into(),
-            }),
+            defender: Probe::Ok(Defender { real_time_on: Some(true), signature_age_days: Some(0) }),
             firewall: Probe::Ok(
                 [("Work", false), ("Private", true), ("Public", false)]
                     .map(|(name, in_use)| FirewallProfile { name: name.into(), on: true, in_use })

@@ -5,7 +5,6 @@
 //! the README.
 
 pub const PRODUCT: &str = "Master Sentinal";
-pub const TAGLINE: &str = "Find out what is wrong with your PC";
 /// Folder under `%APPDATA%`. The Python releases used the same folder, so
 /// health history carries over.
 pub const DATA_DIR: &str = "MasterSentinal";

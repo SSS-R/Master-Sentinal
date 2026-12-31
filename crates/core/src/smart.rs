@@ -46,7 +46,6 @@ pub fn parse_nvme(log: &[u8]) -> Result<NvmeHealth, String> {
         power_on_hours: u128_at(log, 128),
         unsafe_shutdowns: u128_at(log, 144),
         media_errors: u128_at(log, 160),
-        error_log_entries: u128_at(log, 176),
         warning_temp_minutes: u32_at(log, 192),
         critical_temp_minutes: u32_at(log, 196),
     })

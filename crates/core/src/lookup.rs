@@ -5,7 +5,6 @@ use chrono::NaiveDate;
 
 struct Release {
     build: u32,
-    name: &'static str,
     consumer: (i32, u32, u32),
     enterprise: (i32, u32, u32),
 }
@@ -13,14 +12,22 @@ struct Release {
 /// Last day of security updates, from Microsoft's Windows lifecycle pages,
 /// checked in December 2026.
 const RELEASES: &[Release] = &[
-    Release { build: 19045, name: "Windows 10 22H2", consumer: (2025, 10, 14), enterprise: (2025, 10, 14) },
-    Release { build: 22000, name: "Windows 11 21H2", consumer: (2023, 10, 10), enterprise: (2024, 10, 8) },
-    Release { build: 22621, name: "Windows 11 22H2", consumer: (2024, 10, 8), enterprise: (2025, 10, 14) },
-    Release { build: 22631, name: "Windows 11 23H2", consumer: (2025, 11, 11), enterprise: (2026, 11, 10) },
-    Release { build: 26100, name: "Windows 11 24H2", consumer: (2026, 10, 13), enterprise: (2027, 10, 12) },
-    Release { build: 26200, name: "Windows 11 25H2", consumer: (2027, 10, 12), enterprise: (2028, 10, 10) },
-    Release { build: 26300, name: "Windows 11 26H2", consumer: (2028, 10, 10), enterprise: (2029, 10, 9) },
-    Release { build: 28000, name: "Windows 11 26H1", consumer: (2028, 3, 14), enterprise: (2029, 3, 13) },
+    // Windows 10 22H2
+    Release { build: 19045, consumer: (2025, 10, 14), enterprise: (2025, 10, 14) },
+    // Windows 11 21H2
+    Release { build: 22000, consumer: (2023, 10, 10), enterprise: (2024, 10, 8) },
+    // Windows 11 22H2
+    Release { build: 22621, consumer: (2024, 10, 8), enterprise: (2025, 10, 14) },
+    // Windows 11 23H2
+    Release { build: 22631, consumer: (2025, 11, 11), enterprise: (2026, 11, 10) },
+    // Windows 11 24H2
+    Release { build: 26100, consumer: (2026, 10, 13), enterprise: (2027, 10, 12) },
+    // Windows 11 25H2
+    Release { build: 26200, consumer: (2027, 10, 12), enterprise: (2028, 10, 10) },
+    // Windows 11 26H2
+    Release { build: 26300, consumer: (2028, 10, 10), enterprise: (2029, 10, 9) },
+    // Windows 11 26H1
+    Release { build: 28000, consumer: (2028, 3, 14), enterprise: (2029, 3, 13) },
 ];
 
 /// When this Windows stops (or stopped) getting security updates. `None` when
@@ -37,15 +44,9 @@ pub fn support_ends(windows: &WindowsInfo) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt(y, m, d)
 }
 
-pub fn release_name(build: u32) -> Option<&'static str> {
-    RELEASES.iter().find(|r| r.build == build).map(|r| r.name)
-}
-
-/// Windows 10 PCs that joined Extended Security Updates are covered until then.
-pub const WINDOWS_10_ESU_ENDS: (i32, u32, u32) = (2027, 10, 12);
-
+/// The calendar day where the PC is.
 pub fn day(at: Unix) -> NaiveDate {
-    chrono::DateTime::from_timestamp(at, 0).unwrap_or_default().date_naive()
+    chrono::DateTime::from_timestamp(at, 0).unwrap_or_default().with_timezone(&chrono::Local).date_naive()
 }
 
 /// Reasons for the codes Device Manager shows, after Microsoft's list.
@@ -114,7 +115,7 @@ mod tests {
     fn every_date_in_the_table_is_real() {
         for release in RELEASES {
             for (y, m, d) in [release.consumer, release.enterprise] {
-                assert!(NaiveDate::from_ymd_opt(y, m, d).is_some(), "{}", release.name);
+                assert!(NaiveDate::from_ymd_opt(y, m, d).is_some(), "build {}", release.build);
             }
         }
     }

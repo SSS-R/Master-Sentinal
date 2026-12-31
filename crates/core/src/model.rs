@@ -140,13 +140,11 @@ pub struct Hardware {
     pub cpu_name: String,
     pub cores: u32,
     pub threads: u32,
-    pub base_clock_mhz: u32,
     pub board_maker: String,
     pub board_model: String,
     pub board_serial: String,
     pub system_maker: String,
     pub system_model: String,
-    pub bios_maker: String,
     pub bios_version: String,
     pub bios_date: String,
     pub is_laptop: bool,
@@ -176,7 +174,6 @@ pub struct WindowsInfo {
     pub build: u32,
     pub revision: u32,
     pub edition_id: String,
-    pub installed_at: Option<Unix>,
     pub fast_startup: Option<bool>,
 }
 
@@ -219,7 +216,6 @@ pub struct NvmeHealth {
     pub power_on_hours: u64,
     pub unsafe_shutdowns: u64,
     pub media_errors: u64,
-    pub error_log_entries: u64,
     pub warning_temp_minutes: u32,
     pub critical_temp_minutes: u32,
 }
@@ -332,7 +328,6 @@ pub struct Adapter {
     pub name: String,
     pub description: String,
     pub up: bool,
-    pub kind: String,
     pub link_bps: u64,
 }
 
@@ -354,11 +349,8 @@ pub struct AntivirusProduct {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Defender {
-    pub antivirus_on: Option<bool>,
     pub real_time_on: Option<bool>,
     pub signature_age_days: Option<u32>,
-    /// `Normal`, `Passive Mode`, ...
-    pub mode: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

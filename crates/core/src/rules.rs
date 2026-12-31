@@ -947,7 +947,7 @@ mod tests {
     fn a_third_party_antivirus_silences_defender_rules() {
         let security = |active| Security {
             antivirus: Probe::Ok(vec![AntivirusProduct { name: "OtherAV".into(), active, up_to_date: true }]),
-            defender: Probe::Ok(Defender { real_time_on: Some(false), signature_age_days: Some(400), ..Default::default() }),
+            defender: Probe::Ok(Defender { real_time_on: Some(false), signature_age_days: Some(400) }),
             ..Default::default()
         };
         assert!(run(&with_deep(Deep { security: security(true), ..Default::default() })).findings.is_empty());

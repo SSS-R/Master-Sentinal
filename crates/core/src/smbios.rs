@@ -69,7 +69,6 @@ pub fn parse(table: &[u8]) -> Hardware {
     for s in structures(table) {
         match s.kind {
             0 => {
-                hw.bios_maker = s.string(4);
                 hw.bios_version = s.string(5);
                 hw.bios_date = s.string(8);
             }

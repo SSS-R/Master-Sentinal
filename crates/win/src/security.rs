@@ -47,7 +47,7 @@ fn defender() -> Probe<Defender> {
     let rows = wmi(
         r"root\Microsoft\Windows\Defender",
         "SELECT AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureAge, AMRunningMode FROM MSFT_MpComputerStatus",
-        &["AntivirusEnabled", "RealTimeProtectionEnabled", "AntivirusSignatureAge", "AMRunningMode"],
+        &["RealTimeProtectionEnabled", "AntivirusSignatureAge"],
     );
     let rows = match rows {
         Ok(rows) => rows,
@@ -56,10 +56,8 @@ fn defender() -> Probe<Defender> {
     let Some(row) = rows.first() else { return Probe::Unsupported("Defender is not installed or not running".into()) };
     let flag = |name| row.get(name).and_then(|v: &VARIANT| bool::try_from(v).ok());
     Probe::Ok(Defender {
-        antivirus_on: flag("AntivirusEnabled"),
         real_time_on: flag("RealTimeProtectionEnabled"),
         signature_age_days: row.get("AntivirusSignatureAge").and_then(|v| u32::try_from(v).ok()),
-        mode: row.get("AMRunningMode").and_then(text).unwrap_or_default(),
     })
 }
 
