@@ -23,24 +23,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [pages, tools]
+        scene: [user]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: exe, path: target/release }
       - shell: powershell
         run: ./.github/dev/shoot.ps1 -Scene ${{ matrix.scene }}
-  measure:
-    needs: build
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: exe, path: target/release }
-      - shell: pwsh
-        run: |
-          ./scripts/measure.ps1 -Path target\release\MasterSentinal.exe | Out-String | Write-Host
-          mkdir old | Out-Null
-          Invoke-WebRequest https://github.com/SSS-R/Master-Sentinal/releases/download/v1.3.0/Master.Sentinal.exe -OutFile old\Master.Sentinal.exe
-          ./scripts/measure.ps1 -Path old\Master.Sentinal.exe | Out-String | Write-Host
-          exit 0

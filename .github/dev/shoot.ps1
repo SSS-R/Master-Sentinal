@@ -30,12 +30,19 @@ function Click($name) {
 }
 function Mem($label) { $p = App; $w = (Get-CimInstance Win32_PerfRawData_PerfProc_Process | ? { $_.IDProcess -eq $p.Id }).WorkingSetPrivate; Write-Host "@@MEM $label $([math]::Round($w/1MB,1)) MB, handles $($p.HandleCount), threads $($p.Threads.Count)" }
 try { Set-DisplayResolution -Width 1280 -Height 1024 -Force } catch { }
-Start-Process target\release\MasterSentinal.exe
+if ($Scene -eq 'user') {
+  runas /trustlevel:0x20000 "cmd /c $pwd\target\release\sentinal.exe > $pwd\out.txt 2>&1"; Start-Sleep 12
+  Write-Host "@@CLI"; Get-Content out.txt -Encoding UTF8 | Write-Host; Write-Host "@@CLIEND"
+  runas /trustlevel:0x20000 "$pwd\target\release\MasterSentinal.exe"
+} else { Start-Process target\release\MasterSentinal.exe }
 Start-Sleep 12
 $h = (App).MainWindowHandle
 [W]::MoveWindow($h,0,0,1096,776,$true) | Out-Null; [W]::SetForegroundWindow($h) | Out-Null
 Start-Sleep 1
 
+if ($Scene -eq 'user') {
+  Shot 'user-overview'; foreach ($page in 'Drives','Security','Repair','Startup') { Click $page; Start-Sleep 1; Shot "user-$page" }
+}
 if ($Scene -eq 'pages') {
   Mem 'overview'
   foreach ($page in 'Live','Security','Startup','History') { Click $page; Start-Sleep 2; Shot $page }
