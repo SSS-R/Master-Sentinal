@@ -5,6 +5,45 @@ All notable changes to Master Sentinal will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0-beta.1] - Unreleased
+
+Rewritten in Rust. [docs/decisions.md](docs/decisions.md) lists what happened
+to each feature of version 1, and why.
+
+### Added
+- **Crashes page.** Blue screens with their code in plain words, sudden
+  power-offs, graphics driver resets, drive errors and crashing apps of the
+  last 30 days, from Windows' own logs.
+- **Drive health from the drives themselves.** NVMe health logs and SATA SMART
+  values, each with what it means. The app remembers the error counters and
+  warns when one rises.
+- **History.** Processor and memory use of the last 72 hours with the busiest
+  program of each minute, and a list of what changed on the PC: drivers,
+  programs, startup apps, drives, BIOS, Windows.
+- **More checks:** Secure Boot certificates that expired in 2026, end of
+  support for your Windows version, memory that runs below its rated speed,
+  displays below their best refresh rate, devices with driver problems,
+  battery wear, startup entries that point to a missing program.
+- **Copy as text** for forum posts, and `sentinal.exe` for scripts.
+- Dark mode, and full use by keyboard and screen reader.
+
+### Changed
+- The app starts without administrator rights and says which checks need them.
+- Checks that only look are separate from repairs. Repairs ask first and say
+  what they change.
+- Every problem shows the evidence behind it. A check without a result says why.
+- Reports leave out names and serial numbers unless you ask for them.
+
+### Removed
+- The health score, the scan presets, the zip bundle, the automatic report
+  after each scan and the log file.
+
+### Fixed
+- Windows file check results were unreadable, because SFC writes UTF-16.
+- Defender was reported as off on PCs with another antivirus.
+- Startup apps that are switched off were listed as active.
+- "Restart needed" appeared when nothing was waiting for a restart.
+
 ## [1.3.0] - 2026-06-26
 
 ### Added

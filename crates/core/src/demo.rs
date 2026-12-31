@@ -338,18 +338,14 @@ pub fn changes(now: Unix) -> Vec<Change> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rules::{self, Severity};
+    use crate::rules;
     use crate::settings::Settings;
 
     #[test]
     fn the_demo_pc_has_the_problems_it_was_given() {
         let now = 1_798_700_000;
         let d = rules::diagnose(&snapshot(now), &Settings::default(), &[], now);
-        assert!(
-            d.findings
-                .iter()
-                .any(|f| f.severity == Severity::Critical && f.title.contains("crash") || f.title.contains("without shutting down"))
-        );
+        assert!(d.findings.iter().any(|f| f.title.contains("without shutting down")));
         assert!(d.findings.iter().any(|f| f.title == "ST2000DM008-2FR102 (D:) is showing signs of failure"), "{:#?}", d.findings);
         assert_eq!(d.unread.len(), 1);
     }

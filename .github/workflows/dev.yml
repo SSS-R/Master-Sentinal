@@ -11,6 +11,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --locked --release
+      - run: cargo build --locked --release -p sentinal-app --example screens
+      - run: cp target/release/examples/screens.exe target/release/
       - uses: actions/upload-artifact@v4
         with:
           name: exe
@@ -18,16 +20,16 @@ jobs:
   shots:
     needs: build
     runs-on: windows-latest
-    env:
-      PAGES: Live Drives Security Hardware Repair Settings
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [pages, tools]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: exe, path: target/release }
       - shell: powershell
-        run: |
-          try { Set-DisplayResolution -Width 1280 -Height 1024 -Force } catch { Write-Host "res: $_" }
-          ./.github/dev/shoot.ps1
+        run: ./.github/dev/shoot.ps1 -Scene ${{ matrix.scene }}
   measure:
     needs: build
     runs-on: windows-latest

@@ -1,6 +1,6 @@
 //! Turns the state into what the screens show.
 
-use crate::state::State;
+use crate::state::{RECENT, State};
 use crate::{
     AppWindow, AttributeRow, Data, Day, DriveView, EventRow, Fact, FindingRow, Meter, NavItem, Page, Section, Tone, ToolGroup, ToolRow,
     ToolState, chart,
@@ -123,7 +123,9 @@ pub fn show_live(window: &AppWindow, state: &State) {
 
 fn meters(state: &State) -> Vec<Meter> {
     let live = &state.snapshot.live;
-    let points = |value: &dyn Fn(&Live) -> f32| list(state.recent.iter().map(value).collect());
+    // Charts fill from the right, so that their width always is three minutes.
+    let missing = std::iter::repeat_n(-1.0, RECENT - state.recent.len());
+    let points = |value: &dyn Fn(&Live) -> f32| list(missing.clone().chain(state.recent.iter().map(value)).collect());
     let mut rows = vec![
         Meter {
             label: "Processor".into(),
@@ -273,18 +275,11 @@ fn drive(drive: &Drive, state: &State) -> DriveView {
     };
     let warned = state.diagnosis.findings.iter().find(|f| f.area == Area::Drives && f.title.starts_with(&name));
     let (tone, verdict) = match (warned, drive.smart.reason()) {
-        (Some(f), _) => (tone(f.severity), format!("{} {}", f.title.trim_start_matches(&name).trim().to_owned() + ".", f.action)),
+        (Some(f), _) => (tone(f.severity), format!("This drive {}. {}", f.title.trim_start_matches(&name).trim(), f.action)),
         (None, Some(reason)) => (Tone::Muted, reason),
         (None, None) => (Tone::Plain, format!("No warning signs in the {} values this drive reports.", attributes.len())),
     };
-    DriveView {
-        name: name.into(),
-        facts: facts.join(", ").into(),
-        verdict: capital(&verdict).into(),
-        tone,
-        has_limits,
-        attributes: list(attributes),
-    }
+    DriveView { name: name.into(), facts: facts.join(", ").into(), verdict: verdict.into(), tone, has_limits, attributes: list(attributes) }
 }
 
 fn ata_row(a: &AtaAttribute) -> AttributeRow {

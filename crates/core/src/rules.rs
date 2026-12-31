@@ -108,8 +108,8 @@ pub fn diagnose(snapshot: &Snapshot, settings: &Settings, growth: &[Growth], now
     let laptop = deep.hardware.ok().is_some_and(|h| h.is_laptop);
 
     live(&snapshot.live, settings, laptop, &mut out);
-    drives(deep, settings, growth, &mut out);
-    crashes(deep, now, &mut out);
+    let failing = drives(deep, settings, growth, &mut out);
+    crashes(deep, &failing, now, &mut out);
     security(&deep.security, laptop, &mut out);
     updates(deep, now, &mut out);
     network(&deep.network, &mut out);
@@ -254,8 +254,11 @@ fn live(live: &Live, settings: &Settings, laptop: bool, out: &mut Vec<Finding>) 
 
 const BACK_UP: &str = "Back up what is on it now, then plan to replace it. Do not run repairs or long tests on it before the backup.";
 
-fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Finding>) {
+/// Returns the numbers of the drives that show signs of failure.
+fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Finding>) -> Vec<u32> {
     let mut f = Draft { out, area: Area::Drives };
+    let events = deep.crashes.ok().map_or(&[][..], |log| &log.events);
+    let mut failing = Vec::new();
     for drive in deep.drives.ok().into_iter().flatten() {
         let name = drive_name(drive);
         let mut bad = Vec::new();
@@ -309,7 +312,11 @@ fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Fin
         let getting_worse = growth.iter().any(|g| g.drive == drive.serial && g.counter != "interface CRC errors");
 
         if !bad.is_empty() {
+            failing.push(drive.index);
+            let subject = drive_subject(drive.index);
+            let errors = events.iter().filter(|e| e.kind == CrashKind::DiskError && e.subject == subject).count();
             let severity = if getting_worse
+                || errors > 0
                 || bad.iter().any(|b| b.starts_with("The drive") || b.contains("failure limit") || b.contains("Unhealthy"))
             {
                 Severity::Critical
@@ -317,10 +324,20 @@ fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Fin
                 Severity::Warning
             };
             bad.extend(grown);
+            if errors > 0 {
+                bad.push(format!("{} in Windows' own log when reading or writing", fmt::plural(errors as i64, "error")));
+                let blue = events.iter().filter(|e| e.stop_code.and_then(stopcodes::lookup).is_some_and(|c| c.suspect == Suspect::Storage));
+                match blue.count() {
+                    0 => {}
+                    count => bad.push(format!("{} of the kind that a bad drive causes", fmt::plural(count as i64, "blue screen"))),
+                }
+            }
             f.add(
                 severity,
                 format!("{name} is showing signs of failure"),
-                if getting_worse {
+                if errors > 0 {
+                    "The drive's own counters and Windows' records agree: it already fails to read or write some data."
+                } else if getting_worse {
                     "The damage is growing, which usually means that the drive is on its way out."
                 } else {
                     "Drives in this state often keep working for a while, and then lose data without warning."
@@ -358,6 +375,7 @@ fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Fin
             );
         }
     }
+    failing
 }
 
 pub fn drive_name(drive: &Drive) -> String {
@@ -365,7 +383,7 @@ pub fn drive_name(drive: &Drive) -> String {
     if drive.mounts.is_empty() { model } else { format!("{model} ({})", drive.mounts.join(", ")) }
 }
 
-fn crashes(deep: &Deep, now: Unix, out: &mut Vec<Finding>) {
+fn crashes(deep: &Deep, failing: &[u32], now: Unix, out: &mut Vec<Finding>) {
     let mut f = Draft { out, area: Area::Crashes };
     if let Some(Some(test)) = deep.memory_test.ok()
         && test.passed == Some(false)
@@ -439,7 +457,10 @@ fn crashes(deep: &Deep, now: Unix, out: &mut Vec<Finding>) {
         );
     }
 
-    let disk = of(&[CrashKind::DiskError]);
+    // The errors of a failing drive are already part of what is said about it.
+    let told: Vec<_> = failing.iter().map(|index| drive_subject(*index)).collect();
+    let mut disk = of(&[CrashKind::DiskError]);
+    disk.retain(|e| !told.contains(&e.subject));
     if !disk.is_empty() {
         let mut subjects: Vec<String> = disk.iter().map(|e| name_drive(deep, &e.subject)).collect();
         subjects.sort();
@@ -490,6 +511,11 @@ fn times(count: usize) -> String {
         2 => "twice".into(),
         n => format!("{n} times"),
     }
+}
+
+/// What the event log parser calls a drive.
+pub fn drive_subject(index: u32) -> String {
+    format!("Drive {index}")
 }
 
 /// `Drive 2` from the event log becomes the drive's model where it is known.
@@ -983,6 +1009,24 @@ mod tests {
         assert_eq!(d.findings[0].action, Suspect::Hardware.next_step());
         assert!(d.findings[1].title.contains("ACME SSD (C:)"));
         assert_eq!(d.headline(), "1 problem to act on now, 1 more to look at");
+    }
+
+    #[test]
+    fn counters_and_event_log_become_one_critical_finding() {
+        let now = 1_798_700_000;
+        let mut pc = crate::demo::snapshot(now);
+        let d = diagnose(&pc, &Settings::default(), &[], now);
+        assert_eq!(d.findings[0].severity, Severity::Critical);
+        assert!(d.findings[0].evidence.iter().any(|e| e.starts_with("4 errors in Windows' own log")), "{:?}", d.findings[0]);
+        assert!(!d.findings.iter().any(|f| f.title.starts_with("Windows logged")));
+
+        // The same errors with a drive that reports nothing bad stay on their own.
+        if let Probe::Ok(drives) = &mut pc.deep.drives {
+            drives[1].smart = Probe::Unsupported("test".into());
+        }
+        let d = diagnose(&pc, &Settings::default(), &[], now);
+        assert!(d.findings.iter().any(|f| f.title.starts_with("Windows logged 4 errors")));
+        assert!(!d.findings.iter().any(|f| f.area == Area::Drives));
     }
 
     #[test]

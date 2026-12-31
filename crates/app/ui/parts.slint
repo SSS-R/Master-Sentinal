@@ -172,10 +172,6 @@ export component Link inherits Rectangle {
         background: Look.trace;
         visible: touch.has-hover;
     }
-    touch := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: pointer;
-    }
     focus := FocusScope {
         enabled: root.enabled;
         key-pressed(event) => {
@@ -185,6 +181,10 @@ export component Link inherits Rectangle {
             }
             reject
         }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
     }
 }
 

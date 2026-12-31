@@ -183,7 +183,7 @@ fn driver_name(text: &str) -> String {
 
 fn drive_subject(event: &RawEvent) -> String {
     match event.data.iter().find_map(|(_, value)| drive_index(value)) {
-        Some(index) => format!("Drive {index}"),
+        Some(index) => crate::rules::drive_subject(index),
         None => "A drive".into(),
     }
 }

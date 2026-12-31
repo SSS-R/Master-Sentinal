@@ -45,6 +45,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.show()?;
     for (theme, name) in [(1, "light"), (2, "dark")] {
         window.set_theme(theme);
+        // The window's own background follows one picture later.
+        window.window().take_snapshot()?;
         for (page, page_name) in PAGES {
             window.set_page(page);
             let picture = window.window().take_snapshot()?;

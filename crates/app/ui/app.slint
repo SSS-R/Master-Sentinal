@@ -43,7 +43,6 @@ component NavButton inherits Rectangle {
             vertical-alignment: center;
         }
     }
-    touch := TouchArea { }
     focus := FocusScope {
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
@@ -53,6 +52,7 @@ component NavButton inherits Rectangle {
             reject
         }
     }
+    touch := TouchArea { }
 }
 
 component Dialog inherits Rectangle {

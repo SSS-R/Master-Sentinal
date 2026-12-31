@@ -8,7 +8,7 @@ use sentinal_core::tools::{Outcome, Tool};
 use std::collections::VecDeque;
 
 /// Readings kept for the small charts.
-const RECENT: usize = 90;
+pub const RECENT: usize = 90;
 
 #[derive(Default)]
 pub struct State {

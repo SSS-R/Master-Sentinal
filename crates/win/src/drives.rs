@@ -149,7 +149,7 @@ fn read_smart(index: u32, device: &Handle, bus: STORAGE_BUS_TYPE) -> Probe<Smart
         BusTypeRAID if read_nvme(device).is_ok_and(|log| smart::parse_nvme(&log).is_ok()) => decode_nvme(read_nvme(device)),
         BusTypeRAID => Probe::Unsupported("the drive sits behind a RAID or Intel VMD controller, which hides its health data".into()),
         BusTypeVirtual | BusTypeFileBackedVirtual | BusTypeSpaces => Probe::Unsupported("this is a virtual drive".into()),
-        _ => Probe::Unsupported(format!("drives on this kind of connection ({}) are not read yet", bus_name(bus))),
+        _ => Probe::Unsupported(format!("this app cannot ask for health data over {}", bus_name(bus))),
     }
 }
 

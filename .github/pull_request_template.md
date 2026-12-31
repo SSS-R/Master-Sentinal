@@ -1,14 +1,17 @@
 ## Summary
 
-- 
+Before:
+
+After:
 
 ## Testing
 
-- [ ] `python -m pytest`
-- [ ] `python .\build_app.py` (if packaging changed)
+- [ ] `cargo test`
+- [ ] `cargo clippy --all-targets -- -D warnings`
+- [ ] tried on a Windows PC (say which version, and whether as administrator)
 
 ## Checklist
 
-- [ ] docs updated when behavior changed
-- [ ] screenshots added for visible UI changes
-- [ ] admin or reboot implications called out
+- [ ] docs updated when behaviour changed
+- [ ] screenshots for visible changes (`cargo run --example screens`)
+- [ ] new rights, new connections or changes to the PC are called out

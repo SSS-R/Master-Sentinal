@@ -1,57 +1,35 @@
-# Contributing To Master Sentinal
+# Contributing
 
-Thanks for helping improve Master Sentinal.
-
-## Development Setup
+You need [Rust](https://rustup.rs) and, on Windows, the Visual Studio C++
+build tools.
 
 ```powershell
-git clone https://github.com/SSS-R/Master-Sentinal.git
-cd "Master-Sentinal"
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
+cargo run --release -p sentinal-app     # the window
+cargo run --release -p sentinal-cli     # the command line
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo fmt
 ```
 
-## Typical Workflow
+| Folder | What it holds |
+| --- | --- |
+| `crates/core` | What readings mean: rules, parsers, reports, history. No Windows code, so its tests run anywhere |
+| `crates/win` | Reads the PC and runs Windows' tools |
+| `crates/app` | The window. The screens are in `ui/`, written in [Slint](https://slint.dev) |
+| `crates/cli` | `sentinal.exe` |
 
-1. Create a branch for your change.
-2. Keep edits focused on the task at hand.
-3. Run `python -m pytest` before opening a pull request.
-4. If you changed packaging, also run `python .\build_app.py`.
-5. Update docs or screenshots when the user-facing behavior changes.
+The screens can be worked on without Windows.
+`cargo run -p sentinal-app --example screens -- some-folder` draws every page
+with a made-up PC.
 
-## Code Guidelines
+## Rules for checks
 
-- Follow the existing typed dataclass patterns where available.
-- Prefer small, reviewable changes over broad refactors.
-- Keep Windows-specific command handling defensive and user-friendly.
-- Add or update tests when behavior changes.
+- A problem needs a value that was read and is bad. "Could not read it" is
+  never a problem and never an all-clear.
+- Every problem shows its evidence and says what to do.
+- Do not claim more than the value proves.
+- Each new rule gets a test for when it speaks and one for when it stays quiet.
+- No PowerShell, no kernel driver, no connection that the user did not ask for.
 
-## Diagnostics Safety
-
-Please call out risk clearly when changing anything that:
-
-- launches Driver Verifier
-- schedules Windows Memory Diagnostic
-- runs repair tools that need admin access
-- generates reports with system-identifying data
-
-## Pull Requests
-
-Good pull requests usually include:
-
-- a short summary of what changed
-- screenshots for UI changes
-- notes about new permissions, risks, or packaging changes
-- test results
-
-## Reporting Bugs
-
-When possible, include:
-
-- Windows version
-- whether the app was run as administrator
-- steps to reproduce
-- exported JSON or HTML report if relevant
-- log excerpts from `logs/master_sentinal.log`
+A wrong reading is the most useful bug report. Overview, **Copy as text** gives
+you a report without names or serial numbers.

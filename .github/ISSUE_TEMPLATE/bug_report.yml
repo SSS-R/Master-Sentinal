@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a defect in the app or build flow
+description: Something crashes, looks wrong or reads a wrong value
 title: "[Bug]: "
 labels:
   - bug
@@ -18,16 +18,15 @@ body:
       description: Include the shortest reliable reproduction you can.
       placeholder: |
         1. Launch the app
-        2. Open Full Scan
-        3. Start the routine scan
-        4. Observe the problem
+        2. Open Drives
+        3. The second drive shows no values
     validations:
       required: true
   - type: input
     id: windows_version
     attributes:
       label: Windows version
-      placeholder: Windows 11 24H2
+      placeholder: Windows 11 25H2, build 26200.7462
     validations:
       required: true
   - type: dropdown
@@ -55,5 +54,5 @@ body:
   - type: textarea
     id: artifacts
     attributes:
-      label: Logs or report excerpts
-      description: Paste relevant lines from logs/master_sentinal.log or attach a JSON/HTML report.
+      label: Report
+      description: "Overview, then Copy as text, and paste it here. It leaves out your user name, PC name and serial numbers."
