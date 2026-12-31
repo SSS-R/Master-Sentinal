@@ -40,7 +40,8 @@ pub fn summarize(html: &str) -> PowerSummary {
     for name in entry_names(html) {
         suggestions += 1;
         let (category, rest) = name.split_once(':').unwrap_or((&name, &name));
-        let text = friendly(category.trim()).map_or_else(|| rest.trim().to_owned(), str::to_owned);
+        let title = if rest.trim().is_empty() { category } else { rest };
+        let text = friendly(category.trim()).unwrap_or(title.trim()).to_owned();
         match lines.iter_mut().find(|(known, _)| *known == text) {
             Some((_, count)) => *count += 1,
             None => lines.push((text, 1)),
@@ -97,13 +98,15 @@ mod tests {
             entry("error-log-entry", "USB Suspend:USB Device not Entering Selective Suspend"),
             entry("error-log-entry", "USB Suspend:USB Device not Entering Selective Suspend"),
             entry("warning-log-entry", "Something New:A <b>fresh</b> tip"),
+            entry("warning-log-entry", "No Detail:"),
             entry("info-log-entry", "Power Policy:Active Power Plan"),
         ]
         .concat();
         let summary = summarize(&html);
-        assert_eq!(summary.suggestions, 3);
+        assert_eq!(summary.suggestions, 4);
         assert_eq!(summary.lines[0].1, 2);
         assert_eq!(summary.lines[1], ("A fresh tip".to_string(), 1));
+        assert_eq!(summary.lines[2].0, "No Detail");
         assert!(summary.headline().contains("not faults"));
         assert_eq!(summarize("").headline(), "No power-saving suggestions.");
     }

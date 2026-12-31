@@ -50,6 +50,8 @@ if ($Scene -eq 'pages') {
   (App).CloseMainWindow() | Out-Null; Start-Sleep 8
   Write-Host "@@HIDDEN alive: $([bool](App)) window: $((App).MainWindowHandle)"; Start-Sleep 25; Mem 'hidden'
   Shot 'hidden' 1280 1024
+  $busy = 1..4 | % { Start-Process powershell -ArgumentList '-NoProfile','-Command','while($true){}' -WindowStyle Hidden -PassThru }
+  Start-Sleep 85; Shot 'warned' 1280 1024; Start-Sleep 6; Shot 'warned2' 1280 1024; $busy | Stop-Process
   Start-Process target\release\MasterSentinal.exe; Start-Sleep 4
   Write-Host "@@SECOND copies: $(@(App).Count) window: $((App).MainWindowHandle)"; Shot 'reopened'
   Get-Content "$env:APPDATA\MasterSentinal\settings.json"; Get-ChildItem "$env:APPDATA\MasterSentinal" | Out-String | Write-Host

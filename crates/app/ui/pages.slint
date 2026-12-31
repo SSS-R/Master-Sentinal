@@ -628,7 +628,7 @@ component ToolView inherits HorizontalLayout {
         if root.tool.result != "": Words {
             text: root.tool.result;
             tone: root.tool.tone;
-            font-weight: 600;
+            font-weight: root.tool.tone == Tone.plain ? 400 : 600;
         }
     }
     VerticalLayout {
@@ -763,7 +763,7 @@ export component SettingsPage inherits Body {
         spacing: 6px;
         Heading { text: "What this app keeps"; }
         Words {
-            text: "Three days of load, the drives' error counters, a list of what changed, and these settings. All of it is in " + Data.data-folder + ", and nothing is sent anywhere.";
+            text: "Three days of load, the drives' error counters, a list of what changed, and these settings. Nothing is sent anywhere. All of it is in\n" + Data.data-folder;
             tone: Tone.muted;
         }
         HorizontalLayout {

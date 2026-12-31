@@ -215,6 +215,9 @@ impl Report<'_> {
                 writeln!(out, "  - {}", md(line)).unwrap();
             }
         }
+        for (tool, outcome) in self.tools {
+            write!(out, "\n- {}: {}\n", tool.info().name, md(&outcome.summary)).unwrap();
+        }
         for (title, rows) in sections(self.snapshot).iter().filter(|(title, _)| *title != "Startup apps") {
             write!(out, "\n**{title}**\n\n").unwrap();
             for (label, value) in rows {
@@ -304,13 +307,13 @@ impl Report<'_> {
 }
 
 const STYLE: &str = "\
-:root{color-scheme:light dark;--line:#d5dade;--dim:#5a666e}\
-@media(prefers-color-scheme:dark){:root{--line:#333d44;--dim:#9aa7b0}}\
+:root{color-scheme:light dark;--line:#d5dade;--dim:#5a666e;--warn:#8f5300;--bad:#b3261e}\
+@media(prefers-color-scheme:dark){:root{--line:#333d44;--dim:#9aa7b0;--warn:#f0b357;--bad:#ff8b80}}\
 body{font:15px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;margin:0}\
 main{max-width:860px;margin:auto;padding:40px 24px}\
 h1{font-size:28px;margin:0}h2{font-size:17px;margin:32px 0 8px}\
 .stamp,.sev{color:var(--dim)}.sev{margin:0;font-size:13px}\
-.f{border-left:3px solid #7b8a94;padding-left:16px;margin:24px 0}.f h2{margin:0}.s1{border-color:#c98500}.s2{border-color:#d13438}\
+.f{border-top:1px solid var(--line);padding-top:16px;margin:24px 0}.f h2{margin:0}.sev{font-weight:600}.s1 .sev{color:var(--warn)}.s2 .sev{color:var(--bad)}\
 table{border-collapse:collapse;width:100%}th,td{border-top:1px solid var(--line);padding:6px 12px 6px 0;text-align:left;vertical-align:top;overflow-wrap:anywhere}\
 th{width:32%;font-weight:400;color:var(--dim)}";
 

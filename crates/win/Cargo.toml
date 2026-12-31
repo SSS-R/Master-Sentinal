@@ -19,7 +19,6 @@ features = [
     "Wdk_System_SystemInformation",
     "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Devices_Display",
-    "Win32_Devices_Properties",
     "Win32_Graphics_Direct3D10",
     "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",

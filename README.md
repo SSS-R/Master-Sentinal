@@ -51,12 +51,18 @@ its formats and exit codes.
 
 ## How light it is
 
-@@TABLE@@
+| | Version 1.3 (Python) | Version 2 |
+| --- | --- | --- |
+| Memory | 38.8 MB | 8.9 MB |
+| Processor, idle, of one thread | 5.3% | 0.2% |
+| Start | 6.7 s | 0.2 s |
+| Exe | 21.6 MB | 10.9 MB |
 
 Measured with [scripts/measure.ps1](scripts/measure.ps1) on the same GitHub
-Actions Windows Server 2025 machine, one after the other. Start is the median of
-five starts until the window is there. Memory is the private working set, which
-Task Manager calls Memory. Both apps showed their first page and updated it.
+Actions machine (Windows Server 2025), one after the other. Memory is the
+private working set, which Task Manager calls Memory, after 45 seconds on the
+first page. Processor time is over the minute after that. Start is the median
+of five starts in a row, until the window shows its content.
 
 ## What it cannot do
 

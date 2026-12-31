@@ -5,8 +5,7 @@
 //! the README.
 
 pub const PRODUCT: &str = "Master Sentinal";
-/// Folder under `%APPDATA%`. The Python releases used the same folder, so
-/// health history carries over.
+/// Folder under `%APPDATA%`.
 pub const DATA_DIR: &str = "MasterSentinal";
 pub const REPO_URL: &str = "https://github.com/SSS-R/Master-Sentinal";
 pub const RELEASES_URL: &str = "https://github.com/SSS-R/Master-Sentinal/releases";

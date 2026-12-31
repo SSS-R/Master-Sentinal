@@ -1030,7 +1030,7 @@ mod tests {
 
         // The same errors with a drive that reports nothing bad stay on their own.
         if let Probe::Ok(drives) = &mut pc.deep.drives {
-            drives[1].smart = Probe::Unsupported("test".into());
+            drives[0].smart = Probe::Unsupported("test".into());
         }
         let d = diagnose(&pc, &Settings::default(), &[], now);
         assert!(d.findings.iter().any(|f| f.title.starts_with("Windows logged 4 errors")));

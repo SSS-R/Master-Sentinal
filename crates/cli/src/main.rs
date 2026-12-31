@@ -71,11 +71,13 @@ Some checks need an elevated prompt; the output names the ones that did not run.
         // Loads are averages since the reader was made.
         std::thread::sleep(Duration::from_millis(500));
         let mut snapshot = Snapshot { elevated: win::is_elevated(), live: reader.read(), deep };
-        if !names {
-            snapshot = redact::snapshot(&snapshot, &win::identity());
-        }
         let made_at = fmt::now();
-        let diagnosis = rules::diagnose(&snapshot, &Settings::default(), &[], made_at);
+        let mut diagnosis = rules::diagnose(&snapshot, &Settings::default(), &[], made_at);
+        if !names {
+            let identity = win::identity();
+            snapshot = redact::snapshot(&snapshot, &identity);
+            diagnosis = redact::diagnosis(&diagnosis, &identity);
+        }
         let report = Report { made_at, snapshot: &snapshot, diagnosis: &diagnosis, tools: &[], anonymous: !names };
         let text = format.map_or_else(|| plain(&diagnosis), |format| report.write(format));
         // A closed pipe, as in `sentinal | more`, is not an error.

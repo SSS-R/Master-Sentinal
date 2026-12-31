@@ -323,10 +323,13 @@ impl App {
     fn report(&self, format: Format) -> String {
         let state = self.state.borrow();
         let names = self.window.global::<Data>().get_report_names();
-        let snapshot = if names { state.snapshot.clone() } else { redact::snapshot(&state.snapshot, &win::identity()) };
-        let now = fmt::now();
-        let diagnosis = sentinal_core::rules::diagnose(&snapshot, &state.settings, &state.growth, now);
-        Report { made_at: now, snapshot: &snapshot, diagnosis: &diagnosis, tools: &state.outcomes, anonymous: !names }.write(format)
+        let (mut snapshot, mut diagnosis) = (state.snapshot.clone(), state.diagnosis.clone());
+        if !names {
+            let identity = win::identity();
+            snapshot = redact::snapshot(&snapshot, &identity);
+            diagnosis = redact::diagnosis(&diagnosis, &identity);
+        }
+        Report { made_at: fmt::now(), snapshot: &snapshot, diagnosis: &diagnosis, tools: &state.outcomes, anonymous: !names }.write(format)
     }
 
     fn save_report(&self) {

@@ -1,6 +1,7 @@
 //! Removes what identifies a person or a machine before a report is shared.
 
 use crate::model::Snapshot;
+use crate::rules::Diagnosis;
 use serde_json::Value;
 
 /// Who is using this PC. Collected locally, only to be taken out again.
@@ -62,6 +63,16 @@ pub fn snapshot(original: &Snapshot, identity: &Identity) -> Snapshot {
     serde_json::from_value(value).unwrap_or_default()
 }
 
+/// The findings, with the same taken out of their texts.
+pub fn diagnosis(original: &Diagnosis, identity: &Identity) -> Diagnosis {
+    let mut copy = original.clone();
+    let texts = copy.findings.iter_mut().flat_map(|f| [&mut f.title, &mut f.detail, &mut f.action].into_iter().chain(&mut f.evidence));
+    for found in texts.chain(copy.unread.iter_mut().map(|(_, reason)| reason)) {
+        *found = text(found, identity);
+    }
+    copy
+}
+
 fn walk(value: &mut Value, identity: &Identity) {
     match value {
         Value::String(s) => *s = text(s, identity),
@@ -86,12 +97,12 @@ mod tests {
     use crate::probe::Probe;
 
     fn me() -> Identity {
-        Identity { user: "rafi".into(), computer: "NOAH-PC".into() }
+        Identity { user: "kim".into(), computer: "KIMS-PC".into() }
     }
 
     #[test]
     fn names_and_profile_folders_go() {
-        assert_eq!(text(r#""C:\Users\Rafi\AppData\x.exe" on noah-pc"#, &me()), r#""C:\Users\[USER]\AppData\x.exe" on [PC]"#);
+        assert_eq!(text(r#""C:\Users\Kim\AppData\x.exe" on kims-pc"#, &me()), r#""C:\Users\[USER]\AppData\x.exe" on [PC]"#);
         assert_eq!(text(r"c:\users\Someone Else\a and D:\Users\Public\b", &me()), r"c:\users\[USER]\a and D:\Users\Public\b");
         assert_eq!(text("no names: Ünïcode", &me()), "no names: Ünïcode");
         let short = Identity { user: "al".into(), computer: String::new() };
@@ -103,14 +114,14 @@ mod tests {
         let original = Snapshot {
             deep: Deep {
                 hardware: Probe::Ok(Hardware {
-                    computer_name: "NOAH-PC".into(),
+                    computer_name: "KIMS-PC".into(),
                     board_serial: "SN42".into(),
                     cores: 6,
                     ..Default::default()
                 }),
                 drives: Probe::Ok(vec![Drive { serial: "SN43".into(), model: "ACME".into(), ..Default::default() }]),
                 startup: Startup {
-                    items: Probe::Ok(vec![StartupItem { path: Some(r"C:\Users\rafi\tool.exe".into()), ..Default::default() }]),
+                    items: Probe::Ok(vec![StartupItem { path: Some(r"C:\Users\kim\tool.exe".into()), ..Default::default() }]),
                     ..Default::default()
                 },
                 ..Default::default()
@@ -120,9 +131,16 @@ mod tests {
         let clean = snapshot(&original, &me());
         assert_eq!(clean.deep.hardware.ok().unwrap().cores, 6);
         let json = serde_json::to_string(&clean).unwrap().to_lowercase();
-        for secret in ["noah", "rafi", "sn42", "sn43"] {
+        for secret in ["kims-pc", "kim", "sn42", "sn43"] {
             assert!(!json.contains(secret), "{secret}");
         }
         assert!(json.contains("acme"));
+    }
+
+    #[test]
+    fn findings_lose_the_owner_too() {
+        let mut found = crate::rules::Diagnosis::default();
+        found.unread.push(("Startup apps".into(), r"C:\Users\kim\a.lnk on KIMS-PC".into()));
+        assert_eq!(diagnosis(&found, &me()).unread[0].1, r"C:\Users\[USER]\a.lnk on [PC]");
     }
 }
