@@ -1,0 +1,22 @@
+name: recon
+on:
+  push:
+    branches: ["claude/**"]
+permissions:
+  contents: read
+jobs:
+  recon:
+    runs-on: windows-latest
+    steps:
+      - name: Event manifests
+        shell: pwsh
+        run: |
+          wevtutil gp Microsoft-Windows-MemoryDiagnostics-Results /ge:true /gm:true
+          wevtutil gp Microsoft-Windows-WHEA-Logger /ge:true /gm:true | Select-String -Pattern "event:|value:|level:|message:" 
+          wevtutil gp Microsoft-Windows-Kernel-Power /ge:true /gm:true | Select-String -Pattern "value: 41$" -Context 0,10
+          wevtutil gp Microsoft-Windows-Diagnostics-Performance /ge:true /gm:true | Select-String -Pattern "value: 1[01]\d$" -Context 0,7
+      - name: Secure Boot keys
+        shell: pwsh
+        run: |
+          reg query HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot /s
+          Get-ComputerInfo | Select-Object OsName, OsVersion, WindowsVersion | Format-List
