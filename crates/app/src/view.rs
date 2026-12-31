@@ -691,11 +691,9 @@ pub fn show_tools(window: &AppWindow, state: &State) {
                 changes: info.changes.unwrap_or_default().into(),
                 duration: info.duration.into(),
                 verb: if info.own_window {
-                    "Open…"
-                } else if *title == *"Repairs" {
-                    "Repair…"
-                } else if info.changes.is_some() {
-                    "Run…"
+                    "Open"
+                } else if tools::REPAIRS.contains(tool) {
+                    "Repair"
                 } else {
                     "Run"
                 }

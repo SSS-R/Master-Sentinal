@@ -639,7 +639,8 @@ component ToolView inherits HorizontalLayout {
             clicked => { Data.stop-tool(); }
         }
         if root.tool.state != ToolState.running: Button {
-            text: root.tool.verb;
+            // The dots promise a question before anything happens.
+            text: root.tool.changes != "" ? root.tool.verb + "…" : root.tool.verb;
             enabled: root.tool.state != ToolState.blocked && !Data.tool-running;
             clicked => { root.run(); }
         }

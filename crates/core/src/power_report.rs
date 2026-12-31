@@ -14,6 +14,7 @@ fn friendly(category: &str) -> Option<&'static str> {
         "CPU Utilization" => "The processor was busy during the check.",
         "Processor Power Management" => "Processor power saving is reduced.",
         "Platform Timer Resolution" => "Apps that asked for a high-resolution timer, which uses a little more power.",
+        "Device Drivers" => "A driver that keeps the PC from saving more power.",
         "Battery" => "A note about the battery. Worth a look on a laptop.",
         _ => return None,
     })
