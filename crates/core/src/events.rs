@@ -115,12 +115,13 @@ pub fn classify(event: &RawEvent) -> Option<CrashEvent> {
         }
         ("Microsoft-Windows-WHEA-Logger", id) => {
             let part = match id {
-                17 => "PCI Express device",
-                18..=20 => "Processor",
-                46 | 47 => "Memory",
+                16 | 17 => "PCI Express device",
+                18 | 19 => "Processor",
+                46..=49 => "Memory",
                 _ => "Unnamed part",
             };
-            let kind = if event.level <= 2 { CrashKind::HardwareError } else { CrashKind::CorrectedHardwareError };
+            // Event 29 is logged as a warning although its text says "fatal".
+            let kind = if event.level <= 2 || id == 29 { CrashKind::HardwareError } else { CrashKind::CorrectedHardwareError };
             (kind, part.into(), "Reported by the hardware itself.".into())
         }
         ("Display", 4101) => (CrashKind::GpuReset, driver_name(event.nth(0)), "The graphics driver stopped responding and Windows restarted it.".into()),
@@ -207,12 +208,12 @@ pub fn crash_history(events: &[RawEvent]) -> Vec<CrashEvent> {
 
 /// Result of the Windows Memory Diagnostic, which only reports after a restart.
 pub fn memory_test(event: &RawEvent) -> MemoryTest {
-    // 1101 and 1201 mean that no errors were found, 1102 and 1202 that some
-    // were. The ids do not depend on the display language.
+    // Ids from the provider's own manifest. The text is translated, they are not.
     let (passed, message) = match event.id {
         1101 | 1201 => (Some(true), "The test found no memory errors."),
         1102 | 1202 => (Some(false), "The test found memory errors."),
-        _ => (None, "The test did not finish."),
+        1103 => (None, "The test was cancelled."),
+        _ => (None, "The test could not finish."),
     };
     MemoryTest { at: event.at, passed, message: message.into() }
 }
