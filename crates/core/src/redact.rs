@@ -102,7 +102,12 @@ mod tests {
     fn a_whole_snapshot_keeps_its_readings_and_loses_its_owner() {
         let original = Snapshot {
             deep: Deep {
-                hardware: Probe::Ok(Hardware { computer_name: "NOAH-PC".into(), board_serial: "SN42".into(), cores: 6, ..Default::default() }),
+                hardware: Probe::Ok(Hardware {
+                    computer_name: "NOAH-PC".into(),
+                    board_serial: "SN42".into(),
+                    cores: 6,
+                    ..Default::default()
+                }),
                 drives: Probe::Ok(vec![Drive { serial: "SN43".into(), model: "ACME".into(), ..Default::default() }]),
                 startup: Startup {
                     items: Probe::Ok(vec![StartupItem { path: Some(r"C:\Users\rafi\tool.exe".into()), ..Default::default() }]),

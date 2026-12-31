@@ -36,7 +36,7 @@ pub fn parse_nvme(log: &[u8]) -> Result<NvmeHealth, String> {
     let units = |at| u128_at(log, at).saturating_mul(512_000);
     Ok(NvmeHealth {
         critical_warning: log[0],
-        temperature_c: (kelvin > 0).then(|| kelvin as f32 - 273.0),
+        temperature_c: (kelvin > 0).then_some(kelvin as f32 - 273.0),
         available_spare: log[3],
         spare_threshold: log[4],
         percentage_used: log[5],
@@ -63,10 +63,12 @@ pub fn parse_ata(data: &[u8], thresholds: Option<&[u8]>) -> Result<AtaHealth, St
     }
     let threshold_of = |id: u8| -> u8 {
         let Some(page) = thresholds.filter(|page| page.len() >= ATA_PAGE_LEN) else { return 0 };
-        page[2..362].chunks_exact(12).find(|entry| entry[0] == id).map_or(0, |entry| entry[1])
+        page[2..362].as_chunks::<12>().0.iter().find(|entry| entry[0] == id).map_or(0, |entry| entry[1])
     };
     let attributes: Vec<_> = data[2..362]
-        .chunks_exact(12)
+        .as_chunks::<12>()
+        .0
+        .iter()
         .filter(|entry| entry[0] != 0)
         .map(|entry| {
             let mut raw = [0u8; 8];
@@ -103,7 +105,11 @@ const ATTRIBUTES: &[AttributeInfo] = &[
     AttributeInfo { id: 5, name: "Reallocated sectors", meaning: "Bad spots the drive gave up on and replaced with spares." },
     AttributeInfo { id: 7, name: "Seek error rate", meaning: "Seagate drives show huge numbers here when healthy." },
     AttributeInfo { id: 9, name: "Power-on hours", meaning: "Total time switched on." },
-    AttributeInfo { id: 10, name: "Spin retry count", meaning: "Failed attempts to start the platters. Points to a worn motor or weak power." },
+    AttributeInfo {
+        id: 10,
+        name: "Spin retry count",
+        meaning: "Failed attempts to start the platters. Points to a worn motor or weak power.",
+    },
     AttributeInfo { id: 12, name: "Power cycles", meaning: "Times the drive was switched on." },
     AttributeInfo { id: 187, name: "Reported uncorrectable errors", meaning: "Reads that failed even after error correction." },
     AttributeInfo { id: 188, name: "Command timeouts", meaning: "Commands that never finished. Often a cable or power problem." },
@@ -112,9 +118,17 @@ const ATTRIBUTES: &[AttributeInfo] = &[
     AttributeInfo { id: 193, name: "Load cycles", meaning: "Times the heads were parked." },
     AttributeInfo { id: 194, name: "Temperature", meaning: "Drive temperature." },
     AttributeInfo { id: 196, name: "Reallocation events", meaning: "Attempts to replace a bad spot." },
-    AttributeInfo { id: 197, name: "Pending sectors", meaning: "Spots the drive could not read and is waiting to retry. Files there may already be damaged." },
+    AttributeInfo {
+        id: 197,
+        name: "Pending sectors",
+        meaning: "Spots the drive could not read and is waiting to retry. Files there may already be damaged.",
+    },
     AttributeInfo { id: 198, name: "Offline uncorrectable", meaning: "Bad spots found by the drive's own background scan." },
-    AttributeInfo { id: 199, name: "Interface CRC errors", meaning: "Data garbled between drive and board. Usually the cable, not the drive." },
+    AttributeInfo {
+        id: 199,
+        name: "Interface CRC errors",
+        meaning: "Data garbled between drive and board. Usually the cable, not the drive.",
+    },
     AttributeInfo { id: 241, name: "Total written", meaning: "Data written over the drive's life, in the maker's own unit." },
     AttributeInfo { id: 242, name: "Total read", meaning: "Data read over the drive's life, in the maker's own unit." },
 ];
@@ -134,11 +148,7 @@ impl AtaHealth {
 
     /// The low byte holds degrees; the rest often packs minimum and maximum.
     pub fn temperature_c(&self) -> Option<f32> {
-        [194, 190]
-            .iter()
-            .filter_map(|id| self.raw(*id))
-            .map(|raw| (raw & 0xff) as f32)
-            .find(|c| (1.0..=100.0).contains(c))
+        [194, 190].iter().filter_map(|id| self.raw(*id)).map(|raw| (raw & 0xff) as f32).find(|c| (1.0..=100.0).contains(c))
     }
 
     /// Some makers pack minutes into the upper bytes.
@@ -225,11 +235,7 @@ mod tests {
 
     #[test]
     fn ata_attributes_thresholds_and_packed_temperature() {
-        let data = ata_page(&[
-            (5, 0x33, 98, 98, 16),
-            (9, 0x32, 60, 60, 0x0012_0000_7530),
-            (194, 0x22, 35, 40, 0x0030_0014_0023),
-        ]);
+        let data = ata_page(&[(5, 0x33, 98, 98, 16), (9, 0x32, 60, 60, 0x0012_0000_7530), (194, 0x22, 35, 40, 0x0030_0014_0023)]);
         let mut limits = vec![0u8; 512];
         limits[2] = 5;
         limits[3] = 36;

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core"]
+members = ["crates/core", "crates/win", "crates/cli"]
 
 [workspace.package]
 version = "2.0.0-beta.1"
@@ -8,7 +8,6 @@ edition = "2024"
 rust-version = "1.95"
 license = "MIT"
 repository = "https://github.com/SSS-R/Master-Sentinal"
-authors = ["Sultan Sajed Shahriar (Rafi) and contributors"]
 
 [workspace.dependencies]
 sentinal-core = { path = "crates/core" }

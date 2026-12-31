@@ -24,8 +24,13 @@ impl Structure<'_> {
     /// Strings are numbered from 1; board makers leave placeholders in them.
     fn string(&self, at: usize) -> String {
         const PLACEHOLDERS: [&str; 7] = [
-            "to be filled by o.e.m.", "default string", "system manufacturer",
-            "system product name", "not specified", "unknown", "o.e.m.",
+            "to be filled by o.e.m.",
+            "default string",
+            "system manufacturer",
+            "system product name",
+            "not specified",
+            "unknown",
+            "o.e.m.",
         ];
         let text = match self.byte(at) {
             0 => return String::new(),
@@ -46,11 +51,7 @@ fn structures(mut table: &[u8]) -> Vec<Structure<'_>> {
         // Strings follow, each ending in NUL, with an extra NUL after the last.
         let tail = &table[length..];
         let Some(end) = tail.windows(2).position(|pair| pair == [0, 0]) else { break };
-        let strings = tail[..end]
-            .split(|b| *b == 0)
-            .filter(|s| !s.is_empty())
-            .map(|s| String::from_utf8_lossy(s).into_owned())
-            .collect();
+        let strings = tail[..end].split(|b| *b == 0).filter(|s| !s.is_empty()).map(|s| String::from_utf8_lossy(s).into_owned()).collect();
         found.push(Structure { kind, data, strings });
         if kind == 127 {
             break;

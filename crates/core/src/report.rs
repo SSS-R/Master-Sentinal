@@ -63,7 +63,12 @@ pub fn sections(snapshot: &Snapshot) -> Vec<(&'static str, Rows)> {
     storage.extend(rows(&deep.drives, |drives| drives.iter().map(|d| (drive_name(d), describe_drive(d))).collect()));
 
     let crashes = rows(&deep.crashes, |log| {
-        let mut r: Rows = log.events.iter().take(25).map(|e| (fmt::date_time(e.at), format!("{}: {}. {}", e.kind.label(), e.subject, e.detail))).collect();
+        let mut r: Rows = log
+            .events
+            .iter()
+            .take(25)
+            .map(|e| (fmt::date_time(e.at), format!("{}: {}. {}", e.kind.label(), e.subject, e.detail)))
+            .collect();
         if r.is_empty() {
             r.push(row("Last days", format!("Nothing recorded in {} days", log.days)));
         }
@@ -72,16 +77,28 @@ pub fn sections(snapshot: &Snapshot) -> Vec<(&'static str, Rows)> {
     });
 
     let security = &deep.security;
-    let mut protection = rows(&security.antivirus, |list| list.iter().map(|p| row("Antivirus", format!("{}: {}", p.name, if p.active { "on" } else { "off" }))).collect());
-    protection.extend(rows(&security.firewall, |list| list.iter().map(|p| (format!("Firewall, {}", p.name), if p.on { "on".into() } else { "off".into() })).collect()));
-    protection.extend(rows(&security.encryption, |list| list.iter().map(|v| (format!("Encryption, {}", v.mount), format!("{:?}", v.state))).collect()));
-    protection.extend(rows(&security.secure_boot, |s| vec![row("Secure Boot", if s.on { "on" } else { "off" }), row("2023 certificates", format!("{:?}", s.certificates_2023))]));
+    let mut protection = rows(&security.antivirus, |list| {
+        list.iter().map(|p| row("Antivirus", format!("{}: {}", p.name, if p.active { "on" } else { "off" }))).collect()
+    });
+    protection.extend(rows(&security.firewall, |list| {
+        list.iter().map(|p| (format!("Firewall, {}", p.name), if p.on { "on".into() } else { "off".into() })).collect()
+    }));
+    protection.extend(rows(&security.encryption, |list| {
+        list.iter().map(|v| (format!("Encryption, {}", v.mount), v.state.label().into())).collect()
+    }));
+    protection.extend(rows(&security.secure_boot, |s| {
+        vec![row("Secure Boot", if s.on { "on" } else { "off" }), row("2023 certificates", s.certificates_2023.label())]
+    }));
     protection.extend(rows(&deep.updates.history, |list| {
         list.iter().take(10).map(|u| (fmt::date(u.at), format!("{}{}", u.title, if u.succeeded { "" } else { " (failed)" }))).collect()
     }));
 
     let network = rows(&deep.network, |n| {
-        let mut r: Rows = n.adapters.iter().map(|a| (a.name.clone(), if a.up { format!("connected, {}", fmt::link_speed(a.link_bps)) } else { "not connected".into() })).collect();
+        let mut r: Rows = n
+            .adapters
+            .iter()
+            .map(|a| (a.name.clone(), if a.up { format!("connected, {}", fmt::link_speed(a.link_bps)) } else { "not connected".into() }))
+            .collect();
         r.push(row("DNS servers", n.dns_servers.join(", ")));
         r.push(row("Internet", yes_no(n.internet_works, "reachable", "not reachable")));
         r.push(row("Name lookup", yes_no(n.dns_works, "works", "fails")));
@@ -91,9 +108,18 @@ pub fn sections(snapshot: &Snapshot) -> Vec<(&'static str, Rows)> {
     let startup = rows(&deep.startup.items, |items| {
         items.iter().map(|i| (i.name.clone(), format!("{}, {}", if i.enabled { "on" } else { "off" }, i.command))).collect()
     });
-    let devices = rows(&deep.devices, |list| list.iter().map(|d| (d.name.clone(), format!("code {}: {}", d.code, crate::lookup::device_problem(d.code)))).collect());
+    let devices = rows(&deep.devices, |list| {
+        list.iter().map(|d| (d.name.clone(), format!("code {}: {}", d.code, crate::lookup::device_problem(d.code)))).collect()
+    });
 
-    let mut all = vec![("This PC", pc), ("Storage", storage), ("Crashes", crashes), ("Security and updates", protection), ("Network", network), ("Startup apps", startup)];
+    let mut all = vec![
+        ("This PC", pc),
+        ("Storage", storage),
+        ("Crashes", crashes),
+        ("Security and updates", protection),
+        ("Network", network),
+        ("Startup apps", startup),
+    ];
     if !devices.is_empty() {
         all.push(("Devices with problems", devices));
     }
@@ -132,7 +158,12 @@ fn describe_drive(d: &Drive) -> String {
         Probe::Ok(Smart::Nvme(n)) => write!(
             text,
             ", {} h on, {}% of rated life used, {} written, spare {}% (limit {}%), {} media errors",
-            n.power_on_hours, n.percentage_used, fmt::bytes(n.data_written_bytes), n.available_spare, n.spare_threshold, n.media_errors
+            n.power_on_hours,
+            n.percentage_used,
+            fmt::bytes(n.data_written_bytes),
+            n.available_spare,
+            n.spare_threshold,
+            n.media_errors
         )
         .unwrap(),
         Probe::Ok(Smart::Ata(a)) => {
@@ -231,12 +262,17 @@ impl Report<'_> {
             write!(
                 body,
                 "<section class=\"f s{}\"><p class=sev>{}</p><h2>{}</h2><p>{}</p><p><b>What to do:</b> {}</p><ul>{evidence}</ul></section>",
-                f.severity as u8, f.severity.label(), esc(&f.title), esc(&f.detail), esc(&f.action)
+                f.severity as u8,
+                f.severity.label(),
+                esc(&f.title),
+                esc(&f.detail),
+                esc(&f.action)
             )
             .unwrap();
         }
         let mut table = |title: &str, rows: &[(String, String)]| {
-            let rows: String = rows.iter().map(|(k, v)| format!("<tr><th>{}</th><td>{}</td></tr>", esc(k), esc(v).replace('\n', "<br>"))).collect();
+            let rows: String =
+                rows.iter().map(|(k, v)| format!("<tr><th>{}</th><td>{}</td></tr>", esc(k), esc(v).replace('\n', "<br>"))).collect();
             write!(body, "<h2>{}</h2><table>{rows}</table>", esc(title)).unwrap();
         };
         if !self.diagnosis.unread.is_empty() {
@@ -248,7 +284,10 @@ impl Report<'_> {
         for (title, rows) in sections(self.snapshot) {
             table(title, &rows);
         }
-        format!("<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>{}</title><style>{STYLE}</style><main>{body}</main></html>", esc(&self.title()))
+        format!(
+            "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>{}</title><style>{STYLE}</style><main>{body}</main></html>",
+            esc(&self.title())
+        )
     }
 }
 
@@ -291,10 +330,18 @@ mod tests {
 
     fn hostile() -> Snapshot {
         Snapshot {
-            live: Live { volumes: vec![Volume { mount: "C:".into(), total: 500 << 30, free: 1 << 30, is_system: true, ..Default::default() }], ..Default::default() },
+            live: Live {
+                volumes: vec![Volume { mount: "C:".into(), total: 500 << 30, free: 1 << 30, is_system: true, ..Default::default() }],
+                ..Default::default()
+            },
             deep: Deep {
                 startup: Startup {
-                    items: Probe::Ok(vec![StartupItem { name: "=cmd|x".into(), command: "<script>alert(1)</script>".into(), enabled: true, ..Default::default() }]),
+                    items: Probe::Ok(vec![StartupItem {
+                        name: "=cmd|x".into(),
+                        command: "<script>alert(1)</script>".into(),
+                        enabled: true,
+                        ..Default::default()
+                    }]),
                     ..Default::default()
                 },
                 ..Default::default()
@@ -320,7 +367,8 @@ mod tests {
 
     #[test]
     fn unread_checks_are_spelled_out() {
-        let snapshot = Snapshot { deep: Deep { drives: Probe::NeedsAdmin("SMART data".into()), ..Default::default() }, ..Default::default() };
+        let snapshot =
+            Snapshot { deep: Deep { drives: Probe::NeedsAdmin("SMART data".into()), ..Default::default() }, ..Default::default() };
         let storage = &sections(&snapshot)[1].1;
         assert_eq!(storage[0], row("Not read", "Needs administrator rights: SMART data"));
     }

@@ -18,9 +18,15 @@ impl Suspect {
         match self {
             Suspect::Memory => "Turn off any memory overclock (XMP or EXPO) in the BIOS, then run the memory test on the Repair page.",
             Suspect::Storage => "Back up your files first. Then look at the Drives page, and reseat or swap the drive's cable.",
-            Suspect::Graphics => "Reinstall the graphics driver from the maker's site, undo any GPU overclock, and watch the GPU temperature under load.",
-            Suspect::Hardware => "Undo any CPU, GPU or memory overclock or undervolt, update the BIOS, and check cooling and the power supply.",
-            Suspect::Driver => "Think about which driver or device you added last. The What changed list on the History page helps. Update it or roll it back.",
+            Suspect::Graphics => {
+                "Reinstall the graphics driver from the maker's site, undo any GPU overclock, and watch the GPU temperature under load."
+            }
+            Suspect::Hardware => {
+                "Undo any CPU, GPU or memory overclock or undervolt, update the BIOS, and check cooling and the power supply."
+            }
+            Suspect::Driver => {
+                "Think about which driver or device you added last. The What changed list on the History page helps. Update it or roll it back."
+            }
             Suspect::Windows => "Run the Windows file check on the Repair page.",
         }
     }

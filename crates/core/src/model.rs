@@ -21,6 +21,8 @@ pub struct Live {
     pub top_cpu: Vec<ProcessUsage>,
     pub top_memory: Vec<ProcessUsage>,
     pub process_count: u32,
+    /// What this app itself uses.
+    pub own_memory: u64,
     pub uptime_secs: u64,
 }
 
@@ -32,7 +34,6 @@ pub struct CpuLoad {
     /// healthy PC touches 100% for a moment.
     pub minute_average: Option<f32>,
     pub per_core: Vec<f32>,
-    pub clock_mhz: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -67,8 +68,6 @@ pub struct GpuLoad {
     pub memory_total: Option<u64>,
     pub temperature_c: Option<f32>,
     pub driver: String,
-    /// Where the numbers come from: "NVIDIA driver" or "Windows".
-    pub source: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,8 +76,6 @@ pub enum VolumeKind {
     #[default]
     Fixed,
     Removable,
-    Network,
-    Optical,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -135,7 +132,6 @@ pub struct Deep {
     pub devices: Probe<Vec<DeviceProblem>>,
     pub displays: Probe<Vec<Display>>,
     pub battery: Probe<Option<Battery>>,
-    pub power_plan: Probe<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -320,6 +316,9 @@ pub struct Network {
     pub internet_works: Option<bool>,
     pub gateway_ms: Option<u32>,
     pub internet_ms: Option<u32>,
+    /// The answers above come from a test the user asked for. Until then they
+    /// are what Windows already knew, and nothing was sent.
+    pub tested: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -338,7 +337,6 @@ pub struct Security {
     pub firewall: Probe<Vec<FirewallProfile>>,
     pub encryption: Probe<Vec<EncryptedVolume>>,
     pub secure_boot: Probe<SecureBoot>,
-    pub tpm: Probe<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -376,6 +374,18 @@ pub enum Encryption {
     Unknown,
 }
 
+impl Encryption {
+    pub fn label(self) -> &'static str {
+        match self {
+            Encryption::On => "on",
+            Encryption::Off => "off",
+            Encryption::InProgress => "in progress",
+            Encryption::Suspended => "paused",
+            Encryption::Unknown => "not stated",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct EncryptedVolume {
     pub mount: String,
@@ -390,6 +400,17 @@ pub enum CertUpdate {
     NotStarted,
     #[default]
     Unknown,
+}
+
+impl CertUpdate {
+    pub fn label(self) -> &'static str {
+        match self {
+            CertUpdate::Updated => "installed",
+            CertUpdate::InProgress => "update started, not finished",
+            CertUpdate::NotStarted => "not installed",
+            CertUpdate::Unknown => "not stated by Windows",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -484,8 +505,38 @@ pub struct Battery {
 
 impl Battery {
     pub fn health_percent(&self) -> Option<f32> {
-        (self.design_mwh > 0 && self.full_mwh > 0)
-            .then(|| percent(self.full_mwh as u64, self.design_mwh as u64).min(100.0))
+        (self.design_mwh > 0 && self.full_mwh > 0).then(|| percent(self.full_mwh as u64, self.design_mwh as u64).min(100.0))
+    }
+}
+
+impl Deep {
+    /// Ends the wait for checks that never answered.
+    pub fn give_up(&mut self, reason: &str) {
+        fn end<T>(probe: &mut Probe<T>, reason: &str) {
+            if probe.is_pending() {
+                *probe = Probe::Failed(reason.to_owned());
+            }
+        }
+        end(&mut self.hardware, reason);
+        end(&mut self.windows, reason);
+        end(&mut self.drives, reason);
+        end(&mut self.crashes, reason);
+        end(&mut self.memory_test, reason);
+        end(&mut self.network, reason);
+        end(&mut self.security.antivirus, reason);
+        end(&mut self.security.defender, reason);
+        end(&mut self.security.firewall, reason);
+        end(&mut self.security.encryption, reason);
+        end(&mut self.security.secure_boot, reason);
+        end(&mut self.startup.items, reason);
+        end(&mut self.startup.services, reason);
+        end(&mut self.startup.boot, reason);
+        end(&mut self.updates.services, reason);
+        end(&mut self.updates.restart_pending, reason);
+        end(&mut self.updates.history, reason);
+        end(&mut self.devices, reason);
+        end(&mut self.displays, reason);
+        end(&mut self.battery, reason);
     }
 }
 

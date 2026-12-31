@@ -33,9 +33,7 @@ pub fn parse_xml(xml: &str) -> Option<RawEvent> {
         provider: unescape(attribute(between(system, "<Provider", ">")?, "Name")?),
         id: between(between(system, "<EventID", "</EventID>")?, ">", "").or(Some(""))?.trim().parse().ok()?,
         level: between(system, "<Level>", "</Level>").and_then(|l| l.parse().ok()).unwrap_or(0),
-        at: chrono::DateTime::parse_from_rfc3339(attribute(between(system, "<TimeCreated", ">")?, "SystemTime")?)
-            .ok()?
-            .timestamp(),
+        at: chrono::DateTime::parse_from_rfc3339(attribute(between(system, "<TimeCreated", ">")?, "SystemTime")?).ok()?.timestamp(),
         data: Vec::new(),
     };
     let mut rest = &xml[xml.find("</System>")?..];
@@ -70,13 +68,7 @@ fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
 }
 
 fn unescape(text: &str) -> String {
-    text.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
-        .trim()
-        .to_owned()
+    text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&").trim().to_owned()
 }
 
 /// Number of the physical drive in a path such as `\Device\Harddisk1\DR1`.
@@ -108,9 +100,17 @@ pub fn classify(event: &RawEvent) -> Option<CrashEvent> {
                 stop_code = Some(code);
                 (CrashKind::BlueScreen, String::new(), String::new())
             } else if held {
-                (CrashKind::HeldPowerButton, "This PC".into(), "The power button was held until the PC went off. People do this when it has frozen.".into())
+                (
+                    CrashKind::HeldPowerButton,
+                    "This PC".into(),
+                    "The power button was held until the PC went off. People do this when it has frozen.".into(),
+                )
             } else {
-                (CrashKind::PowerLoss, "This PC".into(), "The PC stopped without shutting down and without a blue screen. Windows had no time to record why.".into())
+                (
+                    CrashKind::PowerLoss,
+                    "This PC".into(),
+                    "The PC stopped without shutting down and without a blue screen. Windows had no time to record why.".into(),
+                )
             }
         }
         ("Microsoft-Windows-WHEA-Logger", id) => {
@@ -124,11 +124,17 @@ pub fn classify(event: &RawEvent) -> Option<CrashEvent> {
             let kind = if event.level <= 2 || id == 29 { CrashKind::HardwareError } else { CrashKind::CorrectedHardwareError };
             (kind, part.into(), "Reported by the hardware itself.".into())
         }
-        ("Display", 4101) => (CrashKind::GpuReset, driver_name(event.nth(0)), "The graphics driver stopped responding and Windows restarted it.".into()),
-        ("nvlddmkm", 153) => (CrashKind::GpuReset, "nvlddmkm".into(), "The NVIDIA driver reported that the graphics card stopped responding.".into()),
+        ("Display", 4101) => {
+            (CrashKind::GpuReset, driver_name(event.nth(0)), "The graphics driver stopped responding and Windows restarted it.".into())
+        }
+        ("nvlddmkm", 153) => {
+            (CrashKind::GpuReset, "nvlddmkm".into(), "The NVIDIA driver reported that the graphics card stopped responding.".into())
+        }
         // Live kernel dumps: the GPU hung without a blue screen.
         ("Windows Error Reporting", 1001) if event.nth(2) == "LiveKernelEvent" => match event.nth(5) {
-            code @ ("141" | "117" | "1a8" | "1b8") => (CrashKind::GpuReset, "Graphics card".into(), format!("The graphics card hung and was reset (LiveKernelEvent {code}).")),
+            code @ ("141" | "117" | "1a8" | "1b8") => {
+                (CrashKind::GpuReset, "Graphics card".into(), format!("The graphics card hung and was reset (LiveKernelEvent {code})."))
+            }
             _ => return None,
         },
         ("disk", id @ (7 | 11 | 51 | 52 | 153 | 154)) => {
@@ -164,14 +170,7 @@ pub fn classify(event: &RawEvent) -> Option<CrashEvent> {
         ),
         None => (subject, detail),
     };
-    Some(CrashEvent {
-        at: event.at,
-        kind,
-        subject,
-        detail,
-        source: format!("{} / {} / {}", event.channel, provider, event.id),
-        stop_code,
-    })
+    Some(CrashEvent { at: event.at, kind, subject, detail, source: format!("{} / {} / {}", event.channel, provider, event.id), stop_code })
 }
 
 fn app_name(event: &RawEvent) -> String {
@@ -291,7 +290,8 @@ mod tests {
     fn names_the_drive_and_the_app() {
         let disk = classify(&event("disk", 153, 0, &[("", r"\Device\Harddisk2\DR2")])).unwrap();
         assert_eq!((disk.kind, disk.subject.as_str()), (CrashKind::DiskError, "Drive 2"));
-        let app = classify(&event("Application Error", 1000, 0, &[("", "game.exe"), ("", "1.0"), ("", "x"), ("", "nvwgf2umx.dll")])).unwrap();
+        let app =
+            classify(&event("Application Error", 1000, 0, &[("", "game.exe"), ("", "1.0"), ("", "x"), ("", "nvwgf2umx.dll")])).unwrap();
         assert_eq!((app.subject.as_str(), app.detail.as_str()), ("game.exe", "Failed in nvwgf2umx.dll."));
         assert!(classify(&event("Service Control Manager", 7000, 0, &[])).is_none());
     }

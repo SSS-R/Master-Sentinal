@@ -15,9 +15,8 @@ pub enum Theme {
 #[serde(default)]
 pub struct Settings {
     pub theme: Theme,
-    /// Keep watching from the notification area when the window is closed.
-    pub keep_in_tray: bool,
-    pub alerts: bool,
+    /// When the window is closed, stay in the notification area and warn there.
+    pub keep_watching: bool,
     pub gpu_warn_c: u32,
     pub drive_warn_c: u32,
     pub disk_free_percent: u32,
@@ -25,7 +24,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: Theme::System, keep_in_tray: false, alerts: true, gpu_warn_c: 85, drive_warn_c: 70, disk_free_percent: 10 }
+        Self { theme: Theme::System, keep_watching: false, gpu_warn_c: 85, drive_warn_c: 70, disk_free_percent: 10 }
     }
 }
 
@@ -48,6 +47,6 @@ mod tests {
     fn bad_files_fall_back_and_wild_values_are_limited() {
         assert_eq!(Settings::from_json("not json"), Settings::default());
         let s = Settings::from_json(r#"{"gpu_warn_c": 9000, "theme": "dark", "unknown": 1}"#);
-        assert_eq!((s.gpu_warn_c, s.theme, s.alerts), (105, Theme::Dark, true));
+        assert_eq!((s.gpu_warn_c, s.theme, s.keep_watching), (105, Theme::Dark, false));
     }
 }

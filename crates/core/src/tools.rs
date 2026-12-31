@@ -107,7 +107,9 @@ impl Tool {
             Tool::DiskCheck => ToolInfo {
                 name: "Disk check",
                 purpose: "Checks a drive's file system while Windows runs (chkdsk /scan).",
-                changes: Some("Fixes small file system faults on the spot and queues larger ones for the next restart. If a drive may be failing, back it up first."),
+                changes: Some(
+                    "Fixes small file system faults on the spot and queues larger ones for the next restart. If a drive may be failing, back it up first.",
+                ),
                 duration: "1 to 20 min",
                 program: "chkdsk.exe",
                 arguments: &[VOLUME, "/scan"],
@@ -135,7 +137,9 @@ impl Tool {
             Tool::DriverVerifier => ToolInfo {
                 name: "Driver Verifier",
                 purpose: "Puts drivers under stress to catch the one that causes blue screens. For experienced users.",
-                changes: Some("Opens Windows' Driver Verifier. Once you switch it on there, the PC can crash at every start until you run \"verifier /reset\", possibly from Safe Mode. Make a restore point first."),
+                changes: Some(
+                    "Opens Windows' Driver Verifier. Once you switch it on there, the PC can crash at every start until you run \"verifier /reset\", possibly from Safe Mode. Make a restore point first.",
+                ),
                 duration: "until you switch it off",
                 program: "verifier.exe",
                 own_window: true,
@@ -189,7 +193,10 @@ pub fn interpret(tool: Tool, exit_code: u32, output: &str, report: Option<&str>)
             } else if says("component store is repairable") {
                 Outcome::new(Verdict::Found, "Damage found that can be repaired. Run Repair the Windows image.")
             } else if says("component store cannot be repaired") {
-                Outcome::new(Verdict::Found, "Damage found that this tool cannot repair. Windows' own Reset this PC or an in-place upgrade can.")
+                Outcome::new(
+                    Verdict::Found,
+                    "Damage found that this tool cannot repair. Windows' own Reset this PC or an in-place upgrade can.",
+                )
             } else if says("restore operation completed successfully") {
                 Outcome::new(Verdict::Good, "The image is in order now.")
             } else {
@@ -218,7 +225,10 @@ pub fn interpret(tool: Tool, exit_code: u32, output: &str, report: Option<&str>)
         Tool::DiskCheck => match exit_code {
             0 => Outcome::new(Verdict::Good, "No faults found in the file system."),
             1 => Outcome::new(Verdict::Good, "Faults were found and fixed."),
-            2 | 3 => Outcome::new(Verdict::Found, "The drive could not be fully checked, or faults remain. A restart lets Windows finish the repair."),
+            2 | 3 => Outcome::new(
+                Verdict::Found,
+                "The drive could not be fully checked, or faults remain. A restart lets Windows finish the repair.",
+            ),
             _ => failed(exit_code, output),
         },
         Tool::PowerCheck if report.is_some() => {
@@ -259,7 +269,9 @@ fn code(exit_code: u32) -> String {
 /// Newest percentage in the output of SFC, DISM or chkdsk.
 pub fn progress(output: &str) -> Option<u8> {
     let before = &output[..output.rfind('%')?];
-    let start = before.rfind(|c: char| !c.is_ascii_digit() && c != '.' && c != ',').map_or(0, |at| at + before[at..].chars().next().map_or(1, char::len_utf8));
+    let start = before
+        .rfind(|c: char| !c.is_ascii_digit() && c != '.' && c != ',')
+        .map_or(0, |at| at + before[at..].chars().next().map_or(1, char::len_utf8));
     let number = before[start..].split(['.', ',']).next()?;
     number.parse::<u8>().ok().filter(|p| *p <= 100)
 }
@@ -269,7 +281,7 @@ pub fn progress(output: &str) -> Option<u8> {
 pub fn decode(bytes: &[u8]) -> String {
     let zeros = bytes.iter().skip(1).step_by(2).filter(|b| **b == 0).count();
     if bytes.len() >= 4 && zeros * 2 > bytes.len() / 2 {
-        let units: Vec<u16> = bytes.chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect();
+        let units: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect();
         String::from_utf16_lossy(&units)
     } else {
         String::from_utf8_lossy(bytes).into_owned()
@@ -281,8 +293,15 @@ mod tests {
     use super::*;
 
     const ALL: [Tool; 9] = [
-        Tool::ImageCheck, Tool::FileCheck, Tool::PowerCheck, Tool::ImageRepair, Tool::FileRepair,
-        Tool::DiskCheck, Tool::BatteryReport, Tool::MemoryTest, Tool::DriverVerifier,
+        Tool::ImageCheck,
+        Tool::FileCheck,
+        Tool::PowerCheck,
+        Tool::ImageRepair,
+        Tool::FileRepair,
+        Tool::DiskCheck,
+        Tool::BatteryReport,
+        Tool::MemoryTest,
+        Tool::DriverVerifier,
     ];
 
     #[test]

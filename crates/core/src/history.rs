@@ -46,7 +46,9 @@ fn mean(values: impl Iterator<Item = f32>) -> Option<f32> {
 }
 
 fn summarize(readings: &[Live]) -> Minute {
-    let gpu = |field: fn(&crate::model::GpuLoad) -> Option<f32>| mean(readings.iter().filter_map(|r| r.gpus.iter().filter_map(field).reduce(f32::max)));
+    let gpu = |field: fn(&crate::model::GpuLoad) -> Option<f32>| {
+        mean(readings.iter().filter_map(|r| r.gpus.iter().filter_map(field).reduce(f32::max)))
+    };
     let mut programs: BTreeMap<&str, f32> = BTreeMap::new();
     for program in readings.iter().flat_map(|r| &r.top_cpu) {
         *programs.entry(&program.name).or_default() += program.cpu;
@@ -156,7 +158,9 @@ pub fn changes(old: &Inventory, new: &Inventory) -> Vec<Change> {
         for (name, version) in now {
             match before.get(name) {
                 None => note(format!("{label} added: {}", with_version(name, version))),
-                Some(was) if was != version => note(format!("{label} changed: {name}, from {} to {}", or_unknown(was), or_unknown(version))),
+                Some(was) if was != version => {
+                    note(format!("{label} changed: {name}, from {} to {}", or_unknown(was), or_unknown(version)))
+                }
                 Some(_) => {}
             }
         }

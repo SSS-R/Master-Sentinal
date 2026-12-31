@@ -167,7 +167,14 @@ struct Draft<'a> {
 }
 
 impl Draft<'_> {
-    fn add(&mut self, severity: Severity, title: impl Into<String>, detail: impl Into<String>, action: impl Into<String>, evidence: Vec<String>) {
+    fn add(
+        &mut self,
+        severity: Severity,
+        title: impl Into<String>,
+        detail: impl Into<String>,
+        action: impl Into<String>,
+        evidence: Vec<String>,
+    ) {
         self.out.push(Finding { severity, area: self.area, title: title.into(), detail: detail.into(), action: action.into(), evidence });
     }
 }
@@ -277,7 +284,11 @@ fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Fin
                         bad.push(format!("{} is at {}, at or below the maker's failure limit of {}", a.name, a.current, a.threshold));
                     }
                 }
-                for (id, what) in [(5, "bad spots already replaced with spares"), (197, "spots it cannot read right now"), (198, "bad spots found by its own scan")] {
+                for (id, what) in [
+                    (5, "bad spots already replaced with spares"),
+                    (197, "spots it cannot read right now"),
+                    (198, "bad spots found by its own scan"),
+                ] {
                     if let Some(count) = ata.raw(id).filter(|raw| *raw > 0) {
                         bad.push(format!("{count} {what}"));
                     }
@@ -297,7 +308,9 @@ fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Fin
         let getting_worse = growth.iter().any(|g| g.drive == drive.serial && g.counter != "interface CRC errors");
 
         if !bad.is_empty() {
-            let severity = if getting_worse || bad.iter().any(|b| b.starts_with("The drive") || b.contains("failure limit") || b.contains("Unhealthy")) {
+            let severity = if getting_worse
+                || bad.iter().any(|b| b.starts_with("The drive") || b.contains("failure limit") || b.contains("Unhealthy"))
+            {
                 Severity::Critical
             } else {
                 Severity::Warning
@@ -306,7 +319,11 @@ fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Fin
             f.add(
                 severity,
                 format!("{name} is showing signs of failure"),
-                if getting_worse { "The damage is growing, which usually means that the drive is on its way out." } else { "Drives in this state often keep working for a while, and then lose data without warning." },
+                if getting_worse {
+                    "The damage is growing, which usually means that the drive is on its way out."
+                } else {
+                    "Drives in this state often keep working for a while, and then lose data without warning."
+                },
                 BACK_UP,
                 bad,
             );
@@ -349,16 +366,16 @@ pub fn drive_name(drive: &Drive) -> String {
 
 fn crashes(deep: &Deep, now: Unix, out: &mut Vec<Finding>) {
     let mut f = Draft { out, area: Area::Crashes };
-    if let Some(Some(test)) = deep.memory_test.ok() {
-        if test.passed == Some(false) {
-            f.add(
-                Severity::Critical,
-                "The memory test found errors",
-                "Faulty RAM damages files and causes random crashes.",
-                "Turn off XMP or EXPO in the BIOS and test again. If errors remain, test one module at a time to find the bad one.",
-                vec![format!("Windows Memory Diagnostic, {}", fmt::date_time(test.at))],
-            );
-        }
+    if let Some(Some(test)) = deep.memory_test.ok()
+        && test.passed == Some(false)
+    {
+        f.add(
+            Severity::Critical,
+            "The memory test found errors",
+            "Faulty RAM damages files and causes random crashes.",
+            "Turn off XMP or EXPO in the BIOS and test again. If errors remain, test one module at a time to find the bad one.",
+            vec![format!("Windows Memory Diagnostic, {}", fmt::date_time(test.at))],
+        );
     }
     let Some(log) = deep.crashes.ok() else { return };
     let of = |kinds: &[CrashKind]| log.events.iter().filter(|e| kinds.contains(&e.kind)).collect::<Vec<_>>();
@@ -488,7 +505,11 @@ fn security(security: &Security, laptop: bool, out: &mut Vec<Finding>) {
                 "No antivirus is protecting this PC",
                 "Windows Security lists no active antivirus.",
                 "Open Windows Security, Virus & threat protection, and turn real-time protection on.",
-                if products.is_empty() { vec!["No antivirus is registered".into()] } else { products.iter().map(|p| format!("{}: off", p.name)).collect() },
+                if products.is_empty() {
+                    vec!["No antivirus is registered".into()]
+                } else {
+                    products.iter().map(|p| format!("{}: off", p.name)).collect()
+                },
             );
         }
         for product in products.iter().filter(|p| p.active && !p.up_to_date) {
@@ -535,7 +556,14 @@ fn security(security: &Security, laptop: bool, out: &mut Vec<Finding>) {
         }
     }
     if laptop {
-        let open: Vec<_> = security.encryption.ok().into_iter().flatten().filter(|v| v.state == Encryption::Off).map(|v| format!("{}: not encrypted", v.mount)).collect();
+        let open: Vec<_> = security
+            .encryption
+            .ok()
+            .into_iter()
+            .flatten()
+            .filter(|v| v.state == Encryption::Off)
+            .map(|v| format!("{}: not encrypted", v.mount))
+            .collect();
         if !open.is_empty() {
             f.add(
                 Severity::Note,
@@ -556,11 +584,7 @@ fn security(security: &Security, laptop: bool, out: &mut Vec<Finding>) {
                 vec!["Secure Boot: off".into()],
             );
         } else if matches!(boot.certificates_2023, CertUpdate::NotStarted | CertUpdate::InProgress) || boot.update_error.is_some() {
-            let mut evidence = vec![format!("2023 certificates: {}", match boot.certificates_2023 {
-                CertUpdate::InProgress => "update started, not finished",
-                CertUpdate::Updated => "installed",
-                CertUpdate::NotStarted | CertUpdate::Unknown => "not installed",
-            })];
+            let mut evidence = vec![format!("2023 certificates: {}", boot.certificates_2023.label())];
             evidence.extend(boot.update_error.map(|e| format!("Last attempt failed with 0x{e:X}")));
             f.add(
                 Severity::Note,
@@ -588,7 +612,8 @@ fn updates(deep: &Deep, now: Unix, out: &mut Vec<Finding>) {
             );
         }
     }
-    let disabled: Vec<_> = deep.updates.services.ok().into_iter().flatten().filter(|s| s.disabled).map(|s| format!("{}: disabled", s.name)).collect();
+    let disabled: Vec<_> =
+        deep.updates.services.ok().into_iter().flatten().filter(|s| s.disabled).map(|s| format!("{}: disabled", s.name)).collect();
     if !disabled.is_empty() {
         f.add(
             Severity::Warning,
@@ -623,10 +648,14 @@ fn updates(deep: &Deep, now: Unix, out: &mut Vec<Finding>) {
                 format!("{} failed to install", fmt::plural(failing.len() as i64, "update")),
                 first.error.and_then(lookup::error_reason).unwrap_or("Windows gave no reason that this app can explain."),
                 "Restart and try again. If it fails again, run the Windows repair on the Repair page.",
-                failing.iter().take(4).map(|u| match u.error {
-                    Some(code) => format!("{} (0x{code:08X})", u.title),
-                    None => u.title.clone(),
-                }).collect(),
+                failing
+                    .iter()
+                    .take(4)
+                    .map(|u| match u.error {
+                        Some(code) => format!("{} (0x{code:08X})", u.title),
+                        None => u.title.clone(),
+                    })
+                    .collect(),
             );
         }
     }
@@ -670,7 +699,10 @@ fn network(network: &Probe<Network>, out: &mut Vec<Finding>) {
                 None => "The router does not answer pings either, though some routers never do.",
             },
             "Restart the router. If other devices are offline too, call the provider.",
-            vec![format!("Router {}: {}", net.gateways[0], net.gateway_ms.map_or("no answer".into(), |ms| format!("{ms} ms"))), "1.1.1.1: no answer".into()],
+            vec![
+                format!("Router {}: {}", net.gateways[0], net.gateway_ms.map_or("no answer".into(), |ms| format!("{ms} ms"))),
+                "1.1.1.1: no answer".into(),
+            ],
         );
     } else if net.dns_works == Some(false) {
         f.add(
@@ -689,24 +721,37 @@ fn startup(startup: &Startup, out: &mut Vec<Finding>) {
         f.add(
             Severity::Note,
             "Windows takes long to start",
-            boot.slow_parts.first().map_or("Windows did not name a cause.".into(), |(name, _)| format!("Windows measured {name} as the slowest part.")),
+            boot.slow_parts
+                .first()
+                .map_or("Windows did not name a cause.".into(), |(name, _)| format!("Windows measured {name} as the slowest part.")),
             "Turn off startup apps that you do not need.",
             std::iter::once(format!("{} s on {}", boot.total_ms / 1000, fmt::date_time(boot.at)))
                 .chain(boot.slow_parts.iter().take(3).map(|(name, ms)| format!("{name}: {:.1} s", *ms as f64 / 1000.0)))
                 .collect(),
         );
     }
-    let missing: Vec<_> = startup.items.ok().into_iter().flatten().filter(|i| i.enabled && i.file_missing).map(|i| format!("{}: {}", i.name, i.path.as_deref().unwrap_or(&i.command))).collect();
+    let missing: Vec<_> = startup
+        .items
+        .ok()
+        .into_iter()
+        .flatten()
+        .filter(|i| i.enabled && i.file_missing)
+        .map(|i| format!("{}: {}", i.name, i.path.as_deref().unwrap_or(&i.command)))
+        .collect();
     if !missing.is_empty() {
         f.add(
             Severity::Note,
-            format!("{} to a program that is gone", if missing.len() == 1 { "A startup entry points".into() } else { format!("{} startup entries point", missing.len()) }),
+            format!(
+                "{} to a program that is gone",
+                if missing.len() == 1 { "A startup entry points".into() } else { format!("{} startup entries point", missing.len()) }
+            ),
             "Leftovers from something that was uninstalled. They do no harm, but they can cause an error message at sign-in.",
             "Turn them off in Task Manager, Startup apps.",
             missing,
         );
     }
-    let failed: Vec<_> = startup.services.ok().into_iter().flatten().map(|s| format!("{}: error {}", s.display_name, s.exit_code)).collect();
+    let failed: Vec<_> =
+        startup.services.ok().into_iter().flatten().map(|s| format!("{}: error {}", s.display_name, s.exit_code)).collect();
     if !failed.is_empty() {
         f.add(
             Severity::Note,
@@ -743,7 +788,11 @@ fn hardware(deep: &Deep, laptop: bool, out: &mut Vec<Finding>) {
                 Severity::Note,
                 "The memory runs below its rated speed",
                 "The modules can go faster than the board is running them.",
-                if laptop { "Laptops often fix this speed, and then nothing can be done." } else { "Turn on XMP or EXPO in the BIOS. If the PC then becomes unstable, turn it off again." },
+                if laptop {
+                    "Laptops often fix this speed, and then nothing can be done."
+                } else {
+                    "Turn on XMP or EXPO in the BIOS. If the PC then becomes unstable, turn it off again."
+                },
                 vec![format!("Rated {rated} MT/s, running at {running} MT/s")],
             );
         }
@@ -766,16 +815,16 @@ fn hardware(deep: &Deep, laptop: bool, out: &mut Vec<Finding>) {
             vec![format!("{} x {} at {} Hz", display.width, display.height, display.refresh_hz)],
         );
     }
-    if let Some(battery) = deep.battery.ok().and_then(|b| b.as_ref()) {
-        if let Some(health) = battery.health_percent().filter(|h| *h < 80.0) {
-            f.add(
-                if health < 50.0 { Severity::Warning } else { Severity::Note },
-                format!("The battery holds {health:.0}% of what it did when new"),
-                "This is wear, and it is normal with age.",
-                "If it no longer lasts long enough, the battery can be replaced.",
-                vec![format!("{:.1} Wh now, {:.1} Wh when new", battery.full_mwh as f64 / 1000.0, battery.design_mwh as f64 / 1000.0)],
-            );
-        }
+    if let Some(battery) = deep.battery.ok().and_then(|b| b.as_ref())
+        && let Some(health) = battery.health_percent().filter(|h| *h < 80.0)
+    {
+        f.add(
+            if health < 50.0 { Severity::Warning } else { Severity::Note },
+            format!("The battery holds {health:.0}% of what it did when new"),
+            "This is wear, and it is normal with age.",
+            "If it no longer lasts long enough, the battery can be replaced.",
+            vec![format!("{:.1} Wh now, {:.1} Wh when new", battery.full_mwh as f64 / 1000.0, battery.design_mwh as f64 / 1000.0)],
+        );
     }
 }
 
@@ -788,7 +837,11 @@ fn uptime(snapshot: &Snapshot, out: &mut Vec<Finding>) {
     Draft { out, area: Area::Live }.add(
         Severity::Note,
         format!("Windows has not restarted for {days} days"),
-        if fast_startup { "Fast startup is on, so Shut down does not reset Windows. Only Restart does." } else { "Small faults build up over time." },
+        if fast_startup {
+            "Fast startup is on, so Shut down does not reset Windows. Only Restart does."
+        } else {
+            "Small faults build up over time."
+        },
         "If something feels off, choose Restart before trying anything else.",
         vec![format!("Running for {}", fmt::duration(snapshot.live.uptime_secs))],
     );
@@ -875,7 +928,10 @@ mod tests {
     fn encryption_matters_on_laptops_only() {
         let deep = |is_laptop| Deep {
             hardware: Probe::Ok(Hardware { is_laptop, ..Default::default() }),
-            security: Security { encryption: Probe::Ok(vec![EncryptedVolume { mount: "C:".into(), state: Encryption::Off }]), ..Default::default() },
+            security: Security {
+                encryption: Probe::Ok(vec![EncryptedVolume { mount: "C:".into(), state: Encryption::Off }]),
+                ..Default::default()
+            },
             ..Default::default()
         };
         assert!(run(&with_deep(deep(false))).findings.is_empty());
@@ -895,7 +951,14 @@ mod tests {
 
     #[test]
     fn crash_findings_name_the_drive_and_the_next_step() {
-        let event = |kind, at, subject: &str, stop_code| CrashEvent { at, kind, subject: subject.into(), detail: "why".into(), source: String::new(), stop_code };
+        let event = |kind, at, subject: &str, stop_code| CrashEvent {
+            at,
+            kind,
+            subject: subject.into(),
+            detail: "why".into(),
+            source: String::new(),
+            stop_code,
+        };
         let deep = Deep {
             drives: Probe::Ok(vec![Drive { index: 2, ..drive(Probe::Ok(Smart::Nvme(NvmeHealth::default()))) }]),
             crashes: Probe::Ok(CrashLog {
@@ -919,7 +982,12 @@ mod tests {
 
     #[test]
     fn a_failed_update_that_later_worked_is_not_reported() {
-        let update = |days_ago: i64, succeeded| InstalledUpdate { at: NOW - days_ago * 86_400, title: "KB1".into(), succeeded, error: Some(0x8007_0643) };
+        let update = |days_ago: i64, succeeded| InstalledUpdate {
+            at: NOW - days_ago * 86_400,
+            title: "KB1".into(),
+            succeeded,
+            error: Some(0x8007_0643),
+        };
         let deep = |history| Deep { updates: Updates { history: Probe::Ok(history), ..Default::default() }, ..Default::default() };
         assert!(run(&with_deep(deep(vec![update(3, false), update(1, true)]))).findings.is_empty());
         let still = run(&with_deep(deep(vec![update(5, true), update(1, false)])));
