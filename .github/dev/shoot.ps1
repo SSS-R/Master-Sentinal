@@ -29,6 +29,11 @@ function Click($name) {
   Start-Sleep 1
 }
 function Mem($label) { $p = App; $w = (Get-CimInstance Win32_PerfRawData_PerfProc_Process | ? { $_.IDProcess -eq $p.Id }).WorkingSetPrivate; Write-Host "@@MEM $label $([math]::Round($w/1MB,1)) MB, handles $($p.HandleCount), threads $($p.Threads.Count)" }
+if ($Scene -eq 'pics') {
+  ./target/release/screens.exe pics
+  foreach ($f in 'overview-light','drives-dark','crashes-light') { Send64 $f ([IO.File]::ReadAllBytes("$pwd\pics\$f.png")) }
+  exit 0
+}
 try { Set-DisplayResolution -Width 1280 -Height 1024 -Force } catch { }
 if ($Scene -eq 'user') {
   runas /trustlevel:0x20000 "cmd /c $pwd\target\release\sentinal.exe > $pwd\out.txt 2>&1"; Start-Sleep 12

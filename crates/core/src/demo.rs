@@ -98,7 +98,14 @@ fn deep(now: Unix) -> Deep {
         kind,
         subject: stop_code.map_or(subject.into(), crate::stopcodes::title),
         detail: stop_code.and_then(crate::stopcodes::lookup).map_or(detail, |c| c.meaning).into(),
-        source: "System / disk / 153".into(),
+        source: match kind {
+            CrashKind::BlueScreen => "System / Microsoft-Windows-WER-SystemErrorReporting / 1001",
+            CrashKind::PowerLoss => "System / Microsoft-Windows-Kernel-Power / 41",
+            CrashKind::GpuReset => "System / nvlddmkm / 153",
+            CrashKind::AppCrash => "Application / Application Error / 1000",
+            _ => "System / disk / 153",
+        }
+        .into(),
         stop_code,
     };
     let repeated = "A read or write had to be repeated.";
