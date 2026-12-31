@@ -1,0 +1,21 @@
+name: dev
+on:
+  push:
+    branches: ["claude/**"]
+permissions:
+  contents: read
+jobs:
+  dump:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --release
+      - shell: pwsh
+        run: |
+          Write-Host "@@JSON"
+          Measure-Command { ./target/release/sentinal.exe --json --network | Out-File r.json } | Select TotalSeconds | Out-String | Write-Host
+          Get-Content r.json | Write-Host
+          Write-Host "@@END"
+          (Get-Item target/release/sentinal.exe).Length
+          exit 0
