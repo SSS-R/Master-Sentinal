@@ -296,12 +296,6 @@ pub struct CrashEvent {
     pub stop_code: Option<u32>,
 }
 
-impl CrashEvent {
-    pub fn title(&self) -> String {
-        if self.subject.is_empty() { self.kind.label().into() } else { format!("{}: {}", self.kind.label(), self.subject) }
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MemoryTest {
     pub at: Unix,

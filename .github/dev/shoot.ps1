@@ -1,4 +1,4 @@
-param([string] $Scene)
+﻿param([string] $Scene)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -40,6 +40,7 @@ if ($Scene -eq 'pages') {
   Mem 'overview'
   foreach ($page in 'Live','Security','Startup','History') { Click $page; Start-Sleep 2; Shot $page }
   Click 'Network'; Click 'Test the connection'; Start-Sleep 4; Click 'Measure the speed'; Start-Sleep 22; Shot 'Network'
+  foreach ($b in 100000000,50000000,25000000) { curl.exe -s -o NUL -w "@@MEM curl $b %{http_code} %{size_download}`n" "https://speed.cloudflare.com/__down?bytes=$b" | Write-Host }
   Mem 'after pages'
   Click 'Overview'; Click 'Copy as text'; Shot 'copied'
   Write-Host "@@CLIP"; Write-Host (Get-Clipboard -Raw); Write-Host "@@CLIPEND"

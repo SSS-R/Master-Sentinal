@@ -2,7 +2,7 @@
 
 Finds out what is wrong with a Windows PC, shows the evidence, and says what to do about it.
 
-![Overview: five problems, each with its evidence and a next step](docs/screenshots/overview-light.png)
+![Overview: a list of problems, each with its evidence and a next step](docs/screenshots/overview-light.png)
 
 *The screenshots show a made-up PC.*
 
@@ -37,7 +37,7 @@ score either; [docs/decisions.md](docs/decisions.md) says why.
 
 > Version 2 is a beta and has no release yet. Until then, each
 > [CI run](https://github.com/SSS-R/Master-Sentinal/actions/workflows/ci.yml)
-> has the exes under Artifacts.
+> has the exes under Artifacts, for anyone signed in to GitHub.
 
 Download `MasterSentinal.exe` from
 [Releases](https://github.com/SSS-R/Master-Sentinal/releases) and start it.

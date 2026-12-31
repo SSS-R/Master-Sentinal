@@ -8,7 +8,7 @@ use crate::{
 use sentinal_core::history::Minute;
 use sentinal_core::model::*;
 use sentinal_core::probe::Probe;
-use sentinal_core::rules::{Area, Severity, drive_name, name_drive};
+use sentinal_core::rules::{Area, Severity, drive_name};
 use sentinal_core::settings::{Settings, Theme};
 use sentinal_core::tools::{self, Tool, Verdict};
 use sentinal_core::{brand, fmt, lookup, report, smart};
@@ -382,17 +382,15 @@ fn crashes(data: &Data, deep: &Deep, now: Unix) {
     data.set_days(list(days));
 
     // A failing drive logs the same error hundreds of times.
-    let same = |a: &&CrashEvent, b: &&CrashEvent| {
+    let same = |a: &CrashEvent, b: &CrashEvent| {
         a.kind == b.kind && a.subject == b.subject && a.detail == b.detail && lookup::day(a.at) == lookup::day(b.at)
     };
-    let named: Vec<_> = log.events.iter().map(|e| CrashEvent { subject: name_drive(deep, &e.subject), ..e.clone() }).collect();
-    let events: Vec<&CrashEvent> = named.iter().collect();
-    let rows = events.chunk_by(same).take(MOST_EVENTS).map(|group| {
-        let event = group[0];
+    let rows = log.events.chunk_by(same).take(MOST_EVENTS).map(|group| {
+        let event = &group[0];
         let times = if group.len() > 1 { format!(", {} times that day", group.len()) } else { String::new() };
         EventRow {
             when: fmt::date_time(event.at).into(),
-            title: format!("{}{times}", event.title()).into(),
+            title: format!("{}{times}", event.title(deep)).into(),
             detail: event.detail.as_str().into(),
             source: format!("Event Viewer: {}", event.source).into(),
             tone: event_tone(event.kind),
@@ -657,7 +655,15 @@ fn show_history(window: &AppWindow, state: &State, now: Unix) {
         (c.at, EventRow { when: fmt::date_time(c.at).into(), title: c.what.as_str().into(), detail: since.into(), ..Default::default() })
     });
     let crashes = state.snapshot.deep.crashes.ok().into_iter().flat_map(|log| &log.events).filter(|e| e.kind.is_system()).map(|e| {
-        (e.at, EventRow { when: fmt::date_time(e.at).into(), title: e.title().into(), tone: Tone::Critical, ..Default::default() })
+        (
+            e.at,
+            EventRow {
+                when: fmt::date_time(e.at).into(),
+                title: e.title(&state.snapshot.deep).into(),
+                tone: Tone::Critical,
+                ..Default::default()
+            },
+        )
     });
     let mut events: Vec<_> = if state.changes.is_empty() { Vec::new() } else { changes.chain(crashes).collect() };
     events.sort_by_key(|(at, _)| std::cmp::Reverse(*at));

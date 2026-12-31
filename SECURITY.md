@@ -50,7 +50,7 @@ unless you switch that on.
 | A browser opened from the elevated app inherits its rights | Links open through Explorer, which has normal rights |
 | Private details in a report posted online | Removed by default, with tests |
 | A damaged settings or history file | Falls back to defaults; bad lines are skipped |
-| A changed dependency | `Cargo.lock` is committed, CI builds with `--locked`, and `cargo audit` runs on every change |
+| A changed or faulty dependency | `Cargo.lock` is committed, CI builds with `--locked`, and `cargo audit` runs on every change. It knows of no holes in what is used; it lists chrono, which Slint uses too, as no longer maintained |
 | A changed release file | Releases are built by GitHub Actions, with SHA-256 sums and a build attestation |
 
 Not covered: the exe is not signed yet, so Windows SmartScreen warns about it.

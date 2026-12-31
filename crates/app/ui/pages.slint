@@ -519,7 +519,7 @@ export component NetworkPage inherits FactsPage {
             }
             Words {
                 horizontal-stretch: 1;
-                text: Data.speed != "" ? Data.speed : "Downloads up to 100 MB from speed.cloudflare.com and uploads up to 50 MB. Cloudflare sees your IP address.";
+                text: Data.speed != "" ? Data.speed : "Downloads up to 50 MB from speed.cloudflare.com and uploads as much. Cloudflare sees your IP address.";
                 tone: Data.speed != "" ? Tone.plain : Tone.muted;
             }
         }

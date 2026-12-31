@@ -142,12 +142,12 @@ fn read_smart(index: u32, device: &Handle, bus: STORAGE_BUS_TYPE) -> Probe<Smart
             Ok(device) => read_ata(index, &device),
             Err(error) => failed(error, "SMART data of SATA drives"),
         },
-        BusTypeUsb => {
-            Probe::Unsupported("USB adapters hide the drive's health data, and this version does not try to get around that".into())
-        }
+        BusTypeUsb => Probe::Unsupported("the USB adapter hides the drive's health data".into()),
         // Some Intel controllers pass the question on to an NVMe drive.
-        BusTypeRAID if read_nvme(device).is_ok_and(|log| smart::parse_nvme(&log).is_ok()) => decode_nvme(read_nvme(device)),
-        BusTypeRAID => Probe::Unsupported("the drive sits behind a RAID or Intel VMD controller, which hides its health data".into()),
+        BusTypeRAID => match decode_nvme(read_nvme(device)) {
+            Probe::Ok(health) => Probe::Ok(health),
+            _ => Probe::Unsupported("the drive sits behind a RAID or Intel VMD controller, which hides its health data".into()),
+        },
         BusTypeVirtual | BusTypeFileBackedVirtual | BusTypeSpaces => Probe::Unsupported("this is a virtual drive".into()),
         _ => Probe::Unsupported(format!("this app cannot ask for health data over {}", bus_name(bus))),
     }

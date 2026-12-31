@@ -71,7 +71,7 @@ pub fn sections(snapshot: &Snapshot) -> Vec<(&'static str, Rows)> {
     storage.extend(rows(&deep.drives, |drives| drives.iter().map(|d| (drive_name(d), describe_drive(d))).collect()));
 
     let crashes = rows(&deep.crashes, |log| {
-        let mut r: Rows = log.events.iter().take(25).map(|e| (fmt::date_time(e.at), format!("{}. {}", e.title(), e.detail))).collect();
+        let mut r: Rows = log.events.iter().take(25).map(|e| (fmt::date_time(e.at), format!("{}. {}", e.title(deep), e.detail))).collect();
         if r.is_empty() {
             r.push(row("Last days", format!("Nothing recorded in {} days", log.days)));
         }
@@ -218,7 +218,7 @@ impl Report<'_> {
         for (title, rows) in sections(self.snapshot).iter().filter(|(title, _)| *title != "Startup apps") {
             write!(out, "\n**{title}**\n\n").unwrap();
             for (label, value) in rows {
-                writeln!(out, "- {}: {}", md(label), md(value)).unwrap();
+                writeln!(out, "- {}: {}", md(label.trim_end_matches(':')), md(value)).unwrap();
             }
         }
         out

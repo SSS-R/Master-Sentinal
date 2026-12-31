@@ -518,8 +518,16 @@ pub fn drive_subject(index: u32) -> String {
     format!("Drive {index}")
 }
 
+impl CrashEvent {
+    /// `Drive error: WD_BLACK SN770 1TB (C:)`
+    pub fn title(&self, deep: &Deep) -> String {
+        let label = self.kind.label();
+        if self.subject.is_empty() { label.into() } else { format!("{label}: {}", name_drive(deep, &self.subject)) }
+    }
+}
+
 /// `Drive 2` from the event log becomes the drive's model where it is known.
-pub fn name_drive(deep: &Deep, subject: &str) -> String {
+fn name_drive(deep: &Deep, subject: &str) -> String {
     let index = subject.strip_prefix("Drive ").and_then(|n| n.parse::<u32>().ok());
     let known = deep.drives.ok().into_iter().flatten().find(|d| Some(d.index) == index);
     known.map_or_else(|| subject.to_owned(), drive_name)

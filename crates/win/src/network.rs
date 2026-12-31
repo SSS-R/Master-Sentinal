@@ -155,12 +155,11 @@ pub struct SpeedTest {
 
 /// Downloads and uploads test data for up to eight seconds each way.
 pub fn speed_test() -> std::result::Result<SpeedTest, String> {
-    let run = || -> Result<SpeedTest> { Ok(SpeedTest { down_mbps: measure_download()?, up_mbps: measure_upload()? }) };
-    run().map_err(|error| describe(&error))
+    Ok(SpeedTest { down_mbps: measure_download()?, up_mbps: measure_upload().map_err(|error| describe(&error))? })
 }
 
 const LONGEST: Duration = Duration::from_secs(8);
-const DOWNLOAD_BYTES: u32 = 100_000_000;
+const DOWNLOAD_BYTES: u32 = 50_000_000;
 const UPLOAD_BYTES: u32 = 50_000_000;
 
 /// A WinHTTP handle. `request` returns parents before children, and Rust drops
@@ -199,13 +198,39 @@ fn request(verb: &str, path: &str) -> Result<(Http, Http, Http)> {
     }
 }
 
-fn measure_download() -> Result<f64> {
-    let (_session, _connection, request) = request("GET", &format!("/__down?bytes={DOWNLOAD_BYTES}"))?;
-    let mut buffer = vec![0u8; 256 * 1024];
-    // SAFETY: the buffer is valid for the length passed with it.
+fn measure_download() -> std::result::Result<f64, String> {
+    const OK: u32 = 200;
+    let (_session, _connection, request) = request("GET", &format!("/__down?bytes={DOWNLOAD_BYTES}")).map_err(|error| describe(&error))?;
+    let status = answer(&request).map_err(|error| describe(&error))?;
+    if status != OK {
+        return Err(format!("{SPEED_HOST} refused (HTTP {status}). Try again in a few minutes"));
+    }
+    read_all(&request).map_err(|error| describe(&error))
+}
+
+/// Sends the request and returns the status code of the answer.
+fn answer(request: &Http) -> Result<u32> {
+    let (mut status, mut size) = (0u32, size_of::<u32>() as u32);
+    // SAFETY: the number is valid for the size passed with it.
     unsafe {
         WinHttpSendRequest(request.0, None, None, 0, 0, 0)?;
         WinHttpReceiveResponse(request.0, std::ptr::null_mut())?;
+        WinHttpQueryHeaders(
+            request.0,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            PCWSTR::null(),
+            Some((&raw mut status).cast()),
+            &mut size,
+            std::ptr::null_mut(),
+        )?;
+    }
+    Ok(status)
+}
+
+fn read_all(request: &Http) -> Result<f64> {
+    let mut buffer = vec![0u8; 256 * 1024];
+    // SAFETY: the buffer is valid for the length passed with it.
+    unsafe {
         let (start, mut total) = (Instant::now(), 0u64);
         while start.elapsed() < LONGEST {
             let mut read = 0;
