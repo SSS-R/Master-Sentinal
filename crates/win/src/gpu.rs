@@ -111,12 +111,12 @@ impl Gpu {
     }
 
     fn running_times(&self) -> Vec<i64> {
-        (0..self.engines)
+        let running = |engine| {
+            let result = self.statistics(D3DKMT_QUERYSTATISTICS_NODE, engine)?;
             // SAFETY: a node query fills the node member of the union.
-            .map(|e| {
-                self.statistics(D3DKMT_QUERYSTATISTICS_NODE, e).map_or(0, |r| unsafe { r.NodeInformation.GlobalInformation.RunningTime })
-            })
-            .collect()
+            Some(unsafe { result.NodeInformation.GlobalInformation.RunningTime })
+        };
+        (0..self.engines).map(|engine| running(engine).unwrap_or(0)).collect()
     }
 
     fn read(&mut self) -> GpuLoad {
