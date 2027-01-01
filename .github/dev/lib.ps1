@@ -50,6 +50,6 @@ function Elev { foreach ($p in @(App)) { "pid $($p.Id) elevated $([Q]::Elevated(
 # Starts a program the way a normal click does, without administrator rights.
 function StartNormal($path, $arguments) {
   $act = if ($arguments) { New-ScheduledTaskAction -Execute $path -Argument $arguments } else { New-ScheduledTaskAction -Execute $path }
-  Register-ScheduledTask -TaskName t1 -Force -Action $act -Principal (New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited) -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries) | Out-Null
-  Start-ScheduledTask t1; Start-Sleep 6
+  $script:n++; $t = "t$script:n"; Register-ScheduledTask -TaskName $t -Force -Action $act -Principal (New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited) -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries) | Out-Null
+  Start-ScheduledTask $t; Start-Sleep 6
 }

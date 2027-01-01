@@ -2,7 +2,9 @@ param([string] $Scene)
 . $PSScriptRoot\lib.ps1
 $gui = "$pwd\exe\MasterSentinal.exe"; $cli = "$pwd\exe\sentinal.exe"
 # The image's first-run privacy questions cover the desktop. They are closed, not answered.
-Get-Process WWAHost,UserOOBEBroker,CloudExperienceHost*,WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3; Get-Process WindowsTerminal,StartMenuExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
+New-Item -Force HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE | Out-Null; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE DisablePrivacyExperience 1 -Type DWord
+function Clear-Desk { Get-Process WWAHost,UserOOBEBroker,CloudExperienceHost*,WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3; Get-Process WindowsTerminal,StartMenuExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
+Clear-Desk
 "@@ on the desktop: $((Get-Process -Id ([P]::At(500,300))).Name); $((Get-Process | ? { $_.Name -match 'OOBE|Experience|WWA|FrameHost' }).Name -join ' ')"
 try { Set-DisplayResolution -Width 1280 -Height 1024 -Force } catch { }
 if ($Scene -eq 'events') {
@@ -33,7 +35,7 @@ if ($Scene -eq 'look') {
   & $cli; "exit $LASTEXITCODE"; StartNormal $gui; Front; Shot 'w10-overview' 1280 1024; foreach ($page in 'Live','Hardware') { Click $page; Start-Sleep 2; Shot "w10-$page" }; Click 'Settings'; Click 'Keep watching after I close the window, and warn me about new problems'; Shot 'w10-Settings'; (App).CloseMainWindow() | Out-Null; Start-Sleep 5; Elev; Shot 'w10-tray' 1280 1024
 }
 if ($Scene -eq 'admin') {
-  StartNormal $gui; Front; "@@BEFORE"; Elev; Shot 'adm-before'
+  runas /trustlevel:0x20000 $gui; Start-Sleep 9; Front; "@@BEFORE"; Elev; Shot 'adm-before'
   Click 'Repair'; Click 'Restart as administrator'; Start-Sleep 8; "@@AFTER"; Elev
   Front; Click 'Repair'; Shot 'adm-after'
   '@@SECOND START WHILE ELEVATED'; [W]::MoveWindow((App).MainWindowHandle,0,0,1096,776,$true) | Out-Null
@@ -49,6 +51,7 @@ if ($Scene -eq 'admin') {
 }
 if ($Scene -eq 'warn') {
   Set-Date (Get-Date).AddHours(3) | Out-Null; Stop-Process -Name explorer -Force; Start-Sleep 12; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
+  Clear-Desk
   $s = 0; [Q]::SHQueryUserNotificationState([ref]$s) | Out-Null; "@@ notification state $s"
   StartNormal $gui; Front; Click 'Settings'; Click 'Keep watching after I close the window, and warn me about new problems'; Start-Sleep 8
   (App).CloseMainWindow() | Out-Null; Start-Sleep 5

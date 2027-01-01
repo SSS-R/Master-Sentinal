@@ -62,16 +62,6 @@ pub fn clock(at: Unix) -> String {
     local(at).map(|t| t.format("%H:%M").to_string()).unwrap_or_default()
 }
 
-pub fn ago(at: Unix, now: Unix) -> String {
-    let seconds = (now - at).max(0);
-    match seconds {
-        0..=59 => "just now".into(),
-        60..=3599 => plural(seconds / 60, "minute") + " ago",
-        3600..=86_399 => plural(seconds / 3600, "hour") + " ago",
-        _ => plural(seconds / 86_400, "day") + " ago",
-    }
-}
-
 pub fn plural(count: i64, noun: &str) -> String {
     if count == 1 { format!("1 {noun}") } else { format!("{count} {noun}s") }
 }
@@ -108,9 +98,6 @@ mod tests {
     fn times() {
         assert_eq!(duration(59), "59 s");
         assert_eq!(duration(93_600), "1 d 2 h");
-        assert_eq!(ago(100, 90), "just now");
-        assert_eq!(ago(0, 3600), "1 hour ago");
-        assert_eq!(ago(0, 200_000), "2 days ago");
     }
 
     #[test]

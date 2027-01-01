@@ -17,7 +17,7 @@ jobs:
     steps: &steps
       - uses: actions/checkout@v4
       - shell: powershell
-        run: gh run download 53197856537 -n exe -D exe
+        run: gh run download 53199327993 -n exe -D exe
       - shell: powershell
         run: ./.github/dev/win11.ps1 -Scene ${{ matrix.scene }}
   repair:
