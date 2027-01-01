@@ -12,8 +12,14 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix: { accel: [tcg] }
-    env: { ACCEL: "${{ matrix.accel }}", LIMIT: 1100, GH_TOKEN: "${{ github.token }}" }
+      matrix:
+        include:
+          - { accel: tcg, cpu: Nehalem }
+          - { accel: tcg, cpu: Haswell-noTSX }
+          - { accel: tcg, cpu: "qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+cx16,+lahf_lm" }
+          - { accel: whpx, cpu: EPYC }
+          - { accel: whpx, cpu: Nehalem }
+    env: { ACCEL: "${{ matrix.accel }}", CPU: "${{ matrix.cpu }}", LIMIT: 1100, GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
       - shell: powershell

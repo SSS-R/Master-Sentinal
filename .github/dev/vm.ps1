@@ -35,7 +35,7 @@ $q = 'C:\msys64\ucrt64\bin'; $env:PATH = "$q;$env:PATH"
 foreach ($d in 'hdd','ssd','nvme','usb') { & "$q\qemu-img.exe" create -q -f raw "$w\$d.img" 64M }
 T 'boot'; Copy-Item .github\dev\batt.aml $w
 $log = "$w\com1.txt"
-$a = @('-machine','q35','-cpu','max','-smp','4','-m','4096','-accel',$env:ACCEL,
+$a = @('-machine','q35','-cpu',$env:CPU,'-smp','4','-m','4096','-accel',$env:ACCEL,
  '-drive',"if=pflash,format=raw,readonly=on,file=$($q -replace 'bin$','share\qemu\edk2-x86_64-code.fd')",
  '-drive',"if=none,id=b,format=vpc,file=$w\boot.vhd",'-device','ide-hd,drive=b,bus=ide.0,bootindex=0,serial=BOOT1',
  '-drive',"if=none,id=h,format=raw,file=$w\hdd.img",'-device','ide-hd,drive=h,bus=ide.1,serial=HDD1,rotation_rate=7200,model=TESTHDD',
