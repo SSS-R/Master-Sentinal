@@ -1,0 +1,36 @@
+# A tag such as v2.0.0-beta.1 builds the exes and prepares a draft release.
+# Someone has to publish the draft by hand.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - name: Write the checksums
+        shell: pwsh
+        run: |
+          cd target/release
+          Get-FileHash MasterSentinal.exe, sentinal.exe -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: target/release/*.exe
+      - name: Prepare the draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create $env:GITHUB_REF_NAME --draft --generate-notes --verify-tag
+          target/release/MasterSentinal.exe target/release/sentinal.exe target/release/SHA256SUMS.txt

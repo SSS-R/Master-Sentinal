@@ -1,0 +1,19 @@
+[package]
+name = "sentinal-cli"
+description = "The diagnosis on the command line, for scripts and remote help."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "sentinal"
+path = "src/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+sentinal-core.workspace = true
+sentinal-win.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,819 @@
+import { Button, CheckBox, ComboBox, ProgressIndicator, ScrollView, SpinBox, AboutSlint } from "std-widgets.slint";
+import { AttributeRow, Bar, Day, DriveView, EventRow, Fact, FindingRow, Heading, Link, Look, Meter, Page, Rule, Section, SectionView, Small, ToolGroup, ToolRow, ToolState, Tone, Trace, Words } from "parts.slint";
+
+export global Data {
+    in property <bool> elevated;
+    // Some checks have no result only because of missing rights.
+    in property <bool> admin-helps;
+    in property <bool> scanning;
+    in property <string> headline;
+    in property <string> coverage;
+    in property <[FindingRow]> findings;
+    in property <[string]> unread;
+
+    in property <[Meter]> meters;
+    in property <[Meter]> volumes;
+    in property <[float]> cores;
+    in property <[Fact]> top-cpu;
+    in property <[Fact]> top-memory;
+    in property <string> live-note;
+
+    in property <[DriveView]> drives;
+    in property <string> drives-note;
+
+    in property <[Day]> days;
+    in property <string> crash-summary;
+    in property <[EventRow]> crashes;
+
+    // The pages that are lists of facts.
+    in property <[Section]> security;
+    in property <[Section]> network;
+    in property <[Section]> startup;
+    in property <[Section]> hardware;
+
+    in property <bool> network-busy;
+    in property <string> speed;
+
+    in property <[float]> history-cpu;
+    in property <[float]> history-memory;
+    in property <[string]> history-days;
+    in property <[EventRow]> changes;
+
+    in property <[ToolGroup]> tools;
+    in property <bool> tool-running;
+    in property <[string]> volume-names;
+
+    in property <string> product;
+    in property <string> version;
+    in property <string> own-memory;
+    in property <string> data-folder;
+    in-out property <int> theme;
+    in-out property <bool> keep-watching;
+    in-out property <bool> starts-at-sign-in;
+    in-out property <int> gpu-warn;
+    in-out property <int> drive-warn;
+    in-out property <int> free-warn;
+    in-out property <bool> report-names;
+
+    callback open-page(Page);
+    callback scan();
+    callback restart-as-admin();
+    callback save-report();
+    callback copy-report();
+    callback show-file(string);
+    callback open(string);
+    callback test-network();
+    callback test-speed();
+    callback run-tool(int, string);
+    callback run-all-checks();
+    callback stop-tool();
+    callback settings-changed();
+    callback delete-history();
+    pure callback history-at(float) -> string;
+}
+
+component Body inherits ScrollView {
+    in property <string> title;
+    in property <string> lead;
+    horizontal-scrollbar-policy: always-off;
+    content-width: self.visible-width;
+    VerticalLayout {
+        padding: 32px;
+        padding-top: 26px;
+        spacing: 26px;
+        alignment: start;
+        if root.title != "": VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: root.title;
+                color: Look.ink;
+                font-size: 24px;
+                font-weight: 600;
+                accessible-role: text;
+            }
+            if root.lead != "": Words {
+                text: root.lead;
+                tone: Tone.muted;
+            }
+        }
+        @children
+    }
+}
+
+component FindingView inherits VerticalLayout {
+    in property <FindingRow> finding;
+    padding-top: 16px;
+    padding-bottom: 16px;
+    spacing: 6px;
+    VerticalLayout {
+        spacing: 2px;
+        Small {
+            text: root.finding.label;
+            tone: root.finding.tone;
+            font-weight: 600;
+        }
+        Heading { text: root.finding.title; }
+    }
+    Words { text: root.finding.detail; }
+    Small { text: root.finding.evidence; }
+    Words { text: root.finding.action; }
+    HorizontalLayout {
+        alignment: start;
+        Link {
+            text: root.finding.page-name;
+            clicked => { Data.open-page(root.finding.page); }
+        }
+    }
+}
+
+component MeterView inherits VerticalLayout {
+    in property <Meter> meter;
+    in property <length> chart-height: 34px;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 8px;
+        Words {
+            text: root.meter.label;
+            overflow: elide;
+            wrap: no-wrap;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.meter.value;
+            color: Look.ink-for(root.meter.tone);
+            font-weight: 600;
+        }
+    }
+    if root.meter.points.length > 0: Rectangle {
+        height: root.chart-height;
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: Look.line;
+        }
+        Trace {
+            points: root.meter.points;
+            ink: Look.trace-for(root.meter.tone);
+        }
+    }
+    if root.meter.points.length == 0: Bar {
+        percent: root.meter.percent;
+        tone: root.meter.tone;
+    }
+    if root.meter.note != "": Small {
+        text: root.meter.note;
+        overflow: elide;
+        wrap: no-wrap;
+    }
+}
+
+export component OverviewPage inherits HorizontalLayout {
+    Body {
+        horizontal-stretch: 1;
+        VerticalLayout {
+            spacing: 8px;
+            Text {
+                text: Data.headline;
+                color: Look.ink;
+                font-size: 28px;
+                font-weight: 600;
+                wrap: word-wrap;
+                accessible-role: text;
+            }
+            Words {
+                text: Data.coverage;
+                tone: Tone.muted;
+            }
+            if Data.admin-helps: HorizontalLayout {
+                alignment: start;
+                Link {
+                    text: "Restart as administrator to run the rest";
+                    clicked => { Data.restart-as-admin(); }
+                }
+            }
+            HorizontalLayout {
+                padding-top: 8px;
+                spacing: 8px;
+                alignment: start;
+                Button {
+                    text: Data.scanning ? "Checking…" : "Check again";
+                    enabled: !Data.scanning;
+                    clicked => { Data.scan(); }
+                }
+                Button {
+                    text: "Save report…";
+                    enabled: !Data.scanning;
+                    clicked => { Data.save-report(); }
+                }
+                Button {
+                    text: "Copy as text";
+                    enabled: !Data.scanning;
+                    clicked => { Data.copy-report(); }
+                }
+            }
+        }
+        if Data.findings.length > 0: VerticalLayout {
+            for finding in Data.findings: VerticalLayout {
+                Rule { }
+                FindingView { finding: finding; }
+            }
+        }
+        if Data.unread.length > 0 && !Data.scanning: VerticalLayout {
+            spacing: 5px;
+            Rule { }
+            VerticalLayout {
+                padding-top: 14px;
+                Heading { text: "Not checked"; }
+            }
+            for line in Data.unread: Words {
+                text: line;
+                tone: Tone.muted;
+            }
+        }
+    }
+    Rectangle {
+        width: 1px;
+        background: Look.line;
+    }
+    ScrollView {
+        width: 250px;
+        horizontal-scrollbar-policy: always-off;
+        content-width: self.visible-width;
+        VerticalLayout {
+            padding: 24px;
+            padding-top: 30px;
+            spacing: 18px;
+            alignment: start;
+            Heading { text: "Right now"; }
+            for meter in Data.meters: MeterView { meter: meter; }
+            for volume in Data.volumes: MeterView { meter: volume; }
+        }
+    }
+}
+
+component ProcessList inherits VerticalLayout {
+    in property <string> title;
+    in property <[Fact]> rows;
+    horizontal-stretch: 1;
+    // Both lists share the width evenly, whatever the names are.
+    preferred-width: 100px;
+    alignment: start;
+    Heading { text: root.title; }
+    Rectangle { height: 6px; }
+    if root.rows.length == 0: Words {
+        text: "Nothing uses 0.1% or more.";
+        tone: Tone.muted;
+    }
+    for row in root.rows: VerticalLayout {
+        Rule { }
+        HorizontalLayout {
+            height: 30px;
+            spacing: 8px;
+            Words {
+                text: row.label;
+                horizontal-stretch: 1;
+                overflow: elide;
+                wrap: no-wrap;
+            }
+            Words {
+                text: row.note;
+                tone: Tone.muted;
+                horizontal-stretch: 0;
+                wrap: no-wrap;
+            }
+            Words {
+                width: 74px;
+                text: row.value;
+                horizontal-alignment: right;
+                wrap: no-wrap;
+            }
+        }
+    }
+}
+
+export component LivePage inherits Body {
+    title: "Live";
+    lead: Data.live-note;
+    VerticalLayout {
+        spacing: 22px;
+        for meter in Data.meters: MeterView {
+            meter: meter;
+            chart-height: 72px;
+        }
+    }
+    VerticalLayout {
+        spacing: 8px;
+        Heading { text: "Each processor thread"; }
+        HorizontalLayout {
+            height: 44px;
+            spacing: 3px;
+            for load in Data.cores: Rectangle {
+                background: Look.hover;
+                Rectangle {
+                    y: parent.height - self.height;
+                    height: parent.height * clamp(load / 100, 0.02, 1);
+                    background: Look.trace;
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 32px;
+        ProcessList {
+            title: "Most processor time";
+            rows: Data.top-cpu;
+        }
+        ProcessList {
+            title: "Most memory";
+            rows: Data.top-memory;
+        }
+    }
+}
+
+component AttributeLine inherits HorizontalLayout {
+    in property <AttributeRow> reading;
+    in property <bool> has-limits;
+    in property <bool> header;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    spacing: 12px;
+    if root.has-limits: Words {
+        width: 28px;
+        text: root.reading.id;
+        tone: Tone.muted;
+        vertical-alignment: top;
+    }
+    Words {
+        width: 196px;
+        text: root.reading.name;
+        tone: root.header ? Tone.muted : root.reading.tone;
+        vertical-alignment: top;
+    }
+    Words {
+        width: 92px;
+        text: root.reading.value;
+        tone: root.header ? Tone.muted : root.reading.tone;
+        font-weight: root.reading.tone == Tone.plain ? 400 : 600;
+        horizontal-alignment: right;
+        vertical-alignment: top;
+        wrap: no-wrap;
+    }
+    if root.has-limits: Words {
+        width: 84px;
+        text: root.reading.limit;
+        tone: Tone.muted;
+        horizontal-alignment: right;
+        vertical-alignment: top;
+    }
+    Words {
+        horizontal-stretch: 1;
+        text: root.reading.meaning;
+        tone: Tone.muted;
+        vertical-alignment: top;
+    }
+}
+
+export component DrivesPage inherits Body {
+    title: "Drives";
+    lead: Data.drives-note;
+    if Data.volumes.length > 0: VerticalLayout {
+        spacing: 14px;
+        Heading { text: "Space"; }
+        for volume in Data.volumes: MeterView { meter: volume; }
+    }
+    for drive in Data.drives: VerticalLayout {
+        spacing: 4px;
+        Heading { text: drive.name; }
+        Words {
+            text: drive.facts;
+            tone: Tone.muted;
+        }
+        Words {
+            text: drive.verdict;
+            tone: drive.tone;
+            font-weight: drive.tone == Tone.critical ? 600 : 400;
+        }
+        if drive.attributes.length > 0: VerticalLayout {
+            padding-top: 8px;
+            AttributeLine {
+                header: true;
+                has-limits: drive.has-limits;
+                reading: { id: "ID", name: "Reading", value: "Value", limit: "Score / limit", meaning: "What it means" };
+            }
+            for row in drive.attributes: VerticalLayout {
+                Rule { }
+                AttributeLine {
+                    has-limits: drive.has-limits;
+                    reading: row;
+                }
+            }
+        }
+    }
+}
+
+component EventList inherits VerticalLayout {
+    in property <[EventRow]> events;
+    for event in root.events: VerticalLayout {
+        Rule { }
+        HorizontalLayout {
+            padding-top: 9px;
+            padding-bottom: 9px;
+            spacing: 16px;
+            Words {
+                width: 150px;
+                text: event.when;
+                tone: Tone.muted;
+                vertical-alignment: top;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Words {
+                    text: event.title;
+                    tone: event.tone;
+                    font-weight: 600;
+                }
+                if event.detail != "": Words { text: event.detail; }
+                if event.source != "": Small { text: event.source; }
+            }
+        }
+    }
+}
+
+export component CrashesPage inherits Body {
+    title: "Crashes";
+    lead: Data.crash-summary;
+    if Data.days.length > 0: VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            height: 60px;
+            spacing: 3px;
+            for day in Data.days: Rectangle {
+                background: Look.hover;
+                accessible-role: image;
+                accessible-label: day.label + ": " + day.system + " whole-PC, " + day.other + " other";
+                // Up to six marks fit; more than that is simply a bad day.
+                for mark in min(6, day.system + day.other): Rectangle {
+                    y: parent.height - (mark + 1) * 10px + 1px;
+                    height: 8px;
+                    background: mark < day.system ? Look.critical : Look.warning;
+                }
+            }
+        }
+        HorizontalLayout {
+            Small { text: "30 days ago"; }
+            Small {
+                text: "Today";
+                horizontal-alignment: right;
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            VerticalLayout { alignment: center; Rectangle { width: 10px; height: 8px; background: Look.critical; } }
+            Small { text: "The whole PC went down"; }
+            Rectangle { width: 10px; }
+            VerticalLayout { alignment: center; Rectangle { width: 10px; height: 8px; background: Look.warning; } }
+            Small { text: "Something else went wrong"; }
+        }
+    }
+    EventList { events: Data.crashes; }
+}
+
+export component FactsPage inherits Body {
+    in property <[Section]> sections;
+    @children
+    for section in root.sections: SectionView {
+        section: section;
+        show-file(path) => { Data.show-file(path); }
+    }
+}
+
+export component NetworkPage inherits FactsPage {
+    title: "Network";
+    lead: "Nothing is sent to the internet until you press one of these buttons.";
+    sections: Data.network;
+    VerticalLayout {
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                width: 170px;
+                Button {
+                    text: "Test the connection";
+                    enabled: !Data.network-busy;
+                    clicked => { Data.test-network(); }
+                }
+            }
+            Words {
+                horizontal-stretch: 1;
+                text: "Contacts your router and Cloudflare's DNS server, 1.1.1.1, and looks up one name.";
+                tone: Tone.muted;
+            }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                width: 170px;
+                Button {
+                    text: "Measure the speed";
+                    enabled: !Data.network-busy;
+                    clicked => { Data.test-speed(); }
+                }
+            }
+            Words {
+                horizontal-stretch: 1;
+                text: Data.speed != "" ? Data.speed : "Downloads up to 50 MB from speed.cloudflare.com and uploads as much. Cloudflare sees your IP address.";
+                tone: Data.speed != "" ? Tone.plain : Tone.muted;
+            }
+        }
+    }
+}
+
+export component StartupPage inherits FactsPage {
+    title: "Startup";
+    sections: Data.startup;
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        Button {
+            text: "Open Windows' startup settings";
+            clicked => { Data.open("ms-settings:startupapps"); }
+        }
+    }
+}
+
+export component HistoryPage inherits Body {
+    property <string> pointed: "Point at the chart to see a minute.";
+    title: "History";
+    lead: "Processor and memory use while this app was running, for the last three days. It stays on this PC.";
+    VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            VerticalLayout { alignment: center; Rectangle { width: 14px; height: 2px; background: Look.trace; } }
+            Small { text: "Processor"; }
+            Rectangle { width: 10px; }
+            VerticalLayout { alignment: center; Rectangle { width: 14px; height: 2px; background: Look.second-trace; } }
+            Small { text: "Memory"; }
+        }
+        Rectangle {
+            height: 180px;
+            for step in 5: Rectangle {
+                y: step * (parent.height - 1px) / 4;
+                height: 1px;
+                background: Look.line;
+            }
+            Trace {
+                points: Data.history-memory;
+                ink: Look.second-trace;
+                thickness: 1px;
+            }
+            Trace {
+                points: Data.history-cpu;
+                thickness: 1px;
+            }
+            pointer := TouchArea {
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.move) {
+                        root.pointed = Data.history-at(self.mouse-x / self.width);
+                    }
+                }
+            }
+            if pointer.has-hover: Rectangle {
+                x: pointer.mouse-x;
+                width: 1px;
+                background: Look.soft;
+            }
+        }
+        HorizontalLayout {
+            for day in Data.history-days: Small {
+                text: day;
+                horizontal-stretch: 1;
+                preferred-width: 0;
+            }
+        }
+        Words { text: root.pointed; }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Heading { text: "What changed on this PC"; }
+        if Data.changes.length == 0: Words {
+            text: "Nothing yet. Each time the app checks the PC, it compares drivers, programs, startup apps, drives, BIOS and Windows with the time before.";
+            tone: Tone.muted;
+        }
+        EventList { events: Data.changes; }
+    }
+}
+
+component ToolView inherits HorizontalLayout {
+    in property <ToolRow> tool;
+    callback run();
+    padding-top: 12px;
+    padding-bottom: 12px;
+    spacing: 16px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 3px;
+        Words {
+            text: root.tool.name;
+            font-weight: 600;
+        }
+        Words { text: root.tool.purpose; }
+        Small { text: "Takes " + root.tool.duration + "."; }
+        if root.tool.state == ToolState.running: VerticalLayout {
+            padding-top: 6px;
+            ProgressIndicator {
+                indeterminate: root.tool.progress < 0;
+                progress: root.tool.progress / 100;
+            }
+        }
+        if root.tool.result != "": Words {
+            text: root.tool.result;
+            tone: root.tool.tone;
+            font-weight: root.tool.tone == Tone.plain ? 400 : 600;
+        }
+    }
+    VerticalLayout {
+        alignment: start;
+        width: 104px;
+        if root.tool.state == ToolState.running: Button {
+            text: "Stop";
+            clicked => { Data.stop-tool(); }
+        }
+        if root.tool.state != ToolState.running: Button {
+            // The dots promise a question before anything happens.
+            text: root.tool.changes != "" ? root.tool.verb + "…" : root.tool.verb;
+            enabled: root.tool.state != ToolState.blocked && !Data.tool-running;
+            clicked => { root.run(); }
+        }
+    }
+}
+
+export component RepairPage inherits Body {
+    callback ask(ToolRow);
+    title: "Repair";
+    lead: Data.elevated ? "Tools that come with Windows, with their answers in plain words. They can take a while; you can keep working." : "Tools that come with Windows. Nearly all of them need administrator rights.";
+    if !Data.elevated: HorizontalLayout {
+        alignment: start;
+        Button {
+            text: "Restart as administrator";
+            clicked => { Data.restart-as-admin(); }
+        }
+    }
+    for group in Data.tools: VerticalLayout {
+        Heading { text: group.title; }
+        HorizontalLayout {
+            padding-top: 4px;
+            padding-bottom: 8px;
+            spacing: 16px;
+            Words {
+                horizontal-stretch: 1;
+                text: group.note;
+                tone: Tone.muted;
+            }
+            if group.run-all: Button {
+                text: "Run all three";
+                enabled: Data.elevated && !Data.tool-running;
+                clicked => { Data.run-all-checks(); }
+            }
+        }
+        for tool in group.tools: VerticalLayout {
+            Rule { }
+            ToolView {
+                tool: tool;
+                run => { root.ask(tool); }
+            }
+        }
+    }
+}
+
+component Limit inherits HorizontalLayout {
+    in property <string> text;
+    in property <int> from;
+    in property <int> to;
+    in-out property <int> value;
+    callback edited();
+    spacing: 16px;
+    Words {
+        width: 330px;
+        text: root.text;
+    }
+    SpinBox {
+        width: 110px;
+        minimum: root.from;
+        maximum: root.to;
+        value <=> root.value;
+        edited => { root.edited(); }
+    }
+    Rectangle { }
+}
+
+export component SettingsPage inherits Body {
+    callback ask-delete();
+    title: "Settings";
+    VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 16px;
+            Words {
+                width: 330px;
+                text: "Colours";
+            }
+            ComboBox {
+                width: 170px;
+                model: ["Same as Windows", "Light", "Dark"];
+                current-index <=> Data.theme;
+                selected => { Data.settings-changed(); }
+            }
+            Rectangle { }
+        }
+        CheckBox {
+            text: "Keep watching after I close the window, and warn me about new problems";
+            checked <=> Data.keep-watching;
+            toggled => { Data.settings-changed(); }
+        }
+        CheckBox {
+            text: "Also start with Windows, without opening the window";
+            enabled: Data.keep-watching;
+            checked <=> Data.starts-at-sign-in;
+            toggled => { Data.settings-changed(); }
+        }
+        CheckBox {
+            text: "Include my user name, PC name and serial numbers in reports";
+            checked <=> Data.report-names;
+        }
+    }
+    VerticalLayout {
+        spacing: 10px;
+        Heading { text: "When to warn"; }
+        Limit {
+            text: "Graphics card, hotter than (°C)";
+            from: 60;
+            to: 105;
+            value <=> Data.gpu-warn;
+            edited => { Data.settings-changed(); }
+        }
+        Limit {
+            text: "Drive, hotter than (°C)";
+            from: 45;
+            to: 90;
+            value <=> Data.drive-warn;
+            edited => { Data.settings-changed(); }
+        }
+        Limit {
+            text: "Drive, less free space than (%)";
+            from: 1;
+            to: 50;
+            value <=> Data.free-warn;
+            edited => { Data.settings-changed(); }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Heading { text: "What this app keeps"; }
+        Words {
+            text: "Three days of load, the drives' error counters, a list of what changed, and these settings. Nothing is sent anywhere. All of it is in\n" + Data.data-folder;
+            tone: Tone.muted;
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-top: 6px;
+            Button {
+                text: "Open the folder";
+                clicked => { Data.open(Data.data-folder); }
+            }
+            Button {
+                text: "Delete the history…";
+                clicked => { root.ask-delete(); }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Heading { text: "About"; }
+        Words {
+            text: Data.product + " " + Data.version + ", free and open source under the MIT licence. It is using " + Data.own-memory + " of memory now.";
+            tone: Tone.muted;
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 20px;
+            Link { text: "Source code"; clicked => { Data.open("source"); } }
+            Link { text: "New versions"; clicked => { Data.open("releases"); } }
+            Link { text: "Report a problem"; clicked => { Data.open("issues"); } }
+        }
+        HorizontalLayout {
+            alignment: start;
+            padding-top: 10px;
+            AboutSlint {
+                width: 160px;
+                height: 80px;
+            }
+        }
+    }
+}

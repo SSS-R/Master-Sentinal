@@ -1,0 +1,8 @@
+[target.x86_64-pc-windows-msvc]
+rustflags = [
+    # One exe that needs no Visual C++ runtime.
+    "-Ctarget-feature=+crt-static",
+    # Load system DLLs from System32 only, never from the folder the exe was
+    # downloaded to.
+    "-Clink-arg=/DEPENDENTLOADFLAG:0x800",
+]

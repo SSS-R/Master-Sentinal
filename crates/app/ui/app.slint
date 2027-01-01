@@ -1,0 +1,230 @@
+import { Palette, Button, ComboBox } from "std-widgets.slint";
+import { Draw, Heading, Look, Page, Tone, ToolRow, Words } from "parts.slint";
+import { CrashesPage, Data, DrivesPage, FactsPage, HistoryPage, LivePage, NetworkPage, OverviewPage, RepairPage, SettingsPage, StartupPage } from "pages.slint";
+
+export { Data, Draw }
+
+export struct NavItem {
+    page: Page,
+    label: string,
+    // Findings on that page, and how bad the worst of them is.
+    count: int,
+    tone: Tone,
+    starts-group: bool,
+}
+
+component NavButton inherits Rectangle {
+    in property <NavItem> item;
+    in property <bool> current;
+    callback chosen <=> touch.clicked;
+    height: 32px;
+    border-radius: 4px;
+    background: root.current ? Look.hover : touch.has-hover ? Look.hover : transparent;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Look.ink;
+    accessible-role: tab;
+    accessible-label: root.item.count > 0 ? root.item.label + ", " + root.item.count + " findings" : root.item.label;
+    accessible-item-selected: root.current;
+    accessible-action-default => { touch.clicked(); }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.item.label;
+            color: Look.ink;
+            font-weight: root.current ? 600 : 400;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if root.item.count > 0: Text {
+            text: root.item.count;
+            color: Look.ink-for(root.item.tone);
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                touch.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea { }
+}
+
+component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    in property <string> verb;
+    in property <[string]> choices;
+    out property <string> choice: box.current-value;
+    callback confirmed();
+    callback cancelled();
+    background: #00000066;
+    accessible-role: groupbox;
+    accessible-label: root.title;
+    // Keeps clicks from reaching the page underneath.
+    TouchArea { }
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.cancelled();
+                return accept;
+            }
+            reject
+        }
+    }
+    Rectangle {
+        width: 460px;
+        height: content.preferred-height;
+        background: Look.page;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Look.line;
+        content := VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            Heading { text: root.title; }
+            Words { text: root.text; }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 12px;
+                visible: root.choices.length > 0;
+                height: root.choices.length > 0 ? 32px : 0;
+                Words { text: "Drive"; }
+                box := ComboBox { model: root.choices; }
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button {
+                    text: "Cancel";
+                    clicked => { root.cancelled(); }
+                }
+                Button {
+                    text: root.verb;
+                    clicked => { root.confirmed(); }
+                }
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    in property <[NavItem]> navigation;
+    in property <string> notice;
+    in-out property <Page> page: Page.overview;
+    // 0 same as Windows, 1 light, 2 dark
+    in property <int> theme;
+    property <ToolRow> asked;
+    property <bool> asking;
+    property <bool> deleting;
+    callback page-changed();
+
+    title: Data.product;
+    icon: @image-url("../../../assets/app_icon.png");
+    background: Look.page;
+    default-font-size: 14px;
+    preferred-width: 1080px;
+    preferred-height: 740px;
+    min-width: 880px;
+    min-height: 520px;
+
+    changed theme => { self.apply-theme(); }
+    changed page => { self.page-changed(); }
+    init => { self.apply-theme(); }
+    function apply-theme() {
+        Palette.color-scheme = self.theme == 1 ? ColorScheme.light : self.theme == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    }
+
+    // The way to reach the clipboard is through a text field.
+    clipboard := TextInput { visible: false; }
+    public function copy(text: string) {
+        clipboard.text = text;
+        clipboard.select-all();
+        clipboard.copy();
+        clipboard.text = "";
+    }
+
+    HorizontalLayout {
+        Rectangle {
+            width: 184px;
+            background: Look.side;
+            VerticalLayout {
+                padding: 12px;
+                padding-top: 22px;
+                spacing: 2px;
+                alignment: start;
+                for item in root.navigation: VerticalLayout {
+                    padding-top: item.starts-group ? 16px : 0px;
+                    NavButton {
+                        item: item;
+                        current: root.page == item.page;
+                        chosen => { root.page = item.page; }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            if root.notice != "": VerticalLayout {
+                padding: 12px;
+                padding-left: 32px;
+                Words { text: root.notice; }
+            }
+            if root.page == Page.overview: OverviewPage { }
+            if root.page == Page.live: LivePage { }
+            if root.page == Page.drives: DrivesPage { }
+            if root.page == Page.crashes: CrashesPage { }
+            if root.page == Page.security: FactsPage {
+                title: "Security and updates";
+                sections: Data.security;
+            }
+            if root.page == Page.network: NetworkPage { }
+            if root.page == Page.startup: StartupPage { }
+            if root.page == Page.hardware: FactsPage {
+                title: "Hardware";
+                sections: Data.hardware;
+            }
+            if root.page == Page.history: HistoryPage { }
+            if root.page == Page.repair: RepairPage {
+                ask(tool) => {
+                    if (tool.changes == "") {
+                        Data.run-tool(tool.id, "");
+                    } else {
+                        root.asked = tool;
+                        root.asking = true;
+                    }
+                }
+            }
+            if root.page == Page.settings: SettingsPage {
+                ask-delete => { root.deleting = true; }
+            }
+        }
+    }
+    if root.asking: Dialog {
+        title: root.asked.name;
+        text: root.asked.changes;
+        verb: root.asked.verb;
+        choices: root.asked.takes-volume ? Data.volume-names : [];
+        cancelled => { root.asking = false; }
+        confirmed => {
+            root.asking = false;
+            Data.run-tool(root.asked.id, self.choice);
+        }
+    }
+    if root.deleting: Dialog {
+        title: "Delete the history?";
+        text: "This removes the recorded load, the drives' earlier error counts and the list of changes. It cannot be undone. Your settings stay.";
+        verb: "Delete";
+        cancelled => { root.deleting = false; }
+        confirmed => {
+            root.deleting = false;
+            Data.delete-history();
+        }
+    }
+}
