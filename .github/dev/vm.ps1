@@ -7,7 +7,19 @@ attrib -h -s C:\Recovery\WindowsRE\Winre.wim; Copy-Item C:\Recovery\WindowsRE\Wi
 T 'mount'; dism /English /Quiet /Mount-Wim /WimFile:$w\boot.wim /Index:1 /MountDir:$w\mnt
 Copy-Item exe\sentinal.exe "$w\mnt\Windows\System32\sentinal.exe"
 Set-Content "$w\mnt\Windows\System32\winpeshl.ini" "[LaunchApps]`r`n%SYSTEMROOT%\System32\cmd.exe, /c %SYSTEMROOT%\System32\run.cmd" -Encoding ascii
-Set-Content "$w\mnt\Windows\System32\run.cmd" "wpeinit`r`nmode com1: baud=115200`r`necho @@START > COM1`r`nping -n 12 127.0.0.1 >nul`r`nsentinal.exe > X:\plain.txt 2>&1`r`nsentinal.exe --json > X:\out.txt 2>&1`r`necho @@PLAIN > COM1`r`ntype X:\plain.txt > COM1`r`necho @@JSON > COM1`r`ntype X:\out.txt > COM1`r`necho @@END > COM1`r`nwpeutil shutdown" -Encoding ascii
+Set-Content "$w\mnt\Windows\System32\run.cmd" (@'
+wpeinit
+ping -n 20 127.0.0.1 >nul
+sentinal.exe > X:\plain.txt 2>&1
+echo exit %errorlevel% >> X:\plain.txt
+sentinal.exe --json --names > X:\out.txt 2>&1
+type X:\plain.txt
+for %%d in (C D E F G H) do if exist %%d:\sources\boot.wim copy X:\*.txt %%d:\
+echo finished
+ping -n 15 127.0.0.1 >nul
+wpeutil shutdown
+ping -n 60 127.0.0.1 >nul
+'@ -replace "`r?`n", "`r`n") -Encoding ascii
 "drivers: " + ((Get-ChildItem "$w\mnt\Windows\System32\drivers" | ? Name -match 'cmbatt|battc|storahci|stornvme|uaspstor|usbstor').Name -join ' ')
 T 'commit'; dism /English /Quiet /Unmount-Wim /MountDir:$w\mnt /Commit
 T 'disk'
@@ -30,7 +42,7 @@ $a = @('-machine','q35','-cpu','max','-smp','4','-m','4096','-accel',$env:ACCEL,
  '-drive',"if=none,id=s,format=raw,file=$w\ssd.img",'-device','ide-hd,drive=s,bus=ide.2,serial=SSD1,rotation_rate=1,model=TESTSSD',
  '-drive',"if=none,id=n,format=raw,file=$w\nvme.img",'-device','nvme,drive=n,serial=NVME1,id=nv',
  '-device','qemu-xhci','-drive',"if=none,id=u,format=raw,file=$w\usb.img",'-device','usb-storage,drive=u,serial=USB1',
- '-acpitable','file=batt.aml','-vga','std','-display','none','-serial',"file:$log",'-qmp','tcp:127.0.0.1:4444,server,nowait','-no-reboot')
+ '-acpitable','file=batt.aml','-vga','std','-display','none','-qmp','tcp:127.0.0.1:4444,server,nowait','-no-reboot')
 $p = Start-Process "$q\qemu-system-x86_64.exe" -ArgumentList ($a | % { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -PassThru -WorkingDirectory $w -RedirectStandardError "$w\err.txt" -RedirectStandardOutput "$w\qo.txt"
 Start-Sleep 3
 function Qmp($cmd) { try { $c = New-Object Net.Sockets.TcpClient '127.0.0.1',4444; $s = $c.GetStream(); $r = New-Object IO.StreamReader $s; $wr = New-Object IO.StreamWriter $s; $wr.AutoFlush = $true; $r.ReadLine() | Out-Null
@@ -40,11 +52,11 @@ Qmp '{"execute":"qom-set","arguments":{"path":"/machine/peripheral/nv","property
 $lim = [int]$env:LIMIT; $shots = 0
 while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt $lim) {
   Start-Sleep 15
-  if ((Test-Path $log) -and (Select-String -Path $log -Pattern '@@END' -Quiet)) { break }
-  if ($shots -lt 40 -and (++$shots % 8) -eq 0) { Qmp ('{"execute":"screendump","arguments":{"filename":"D:/vm/s.png","format":"png"}}') | Out-Null; Start-Sleep 1
+  if (++$shots -lt 16) { Qmp ('{"execute":"screendump","arguments":{"filename":"D:/vm/s.png","format":"png"}}') | Out-Null; Start-Sleep 1
     if (Test-Path "$w\s.png") { Write-Host "@@SHOT vm$shots"; $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$w\s.png")); for ($i=0; $i -lt $t.Length; $i+=8000) { Write-Host $t.Substring($i, [math]::Min(8000, $t.Length-$i)) }; Write-Host '@@SHOTEND' } }
 }
 T "ended, exited $($p.HasExited)"; Get-Content "$w\err.txt" | Select -First 20
-Get-Content $log -ErrorAction SilentlyContinue
-if (-not $p.HasExited) { Stop-Process -Id $p.Id }
+if (-not $p.HasExited) { Stop-Process -Id $p.Id; Start-Sleep 2 }
+"select vdisk file=$w\boot.vhd","attach vdisk" | Set-Content "$w\dp3.txt" -Encoding ascii; diskpart /s "$w\dp3.txt" | Out-Null; Start-Sleep 5
+Get-PSDrive -PSProvider FileSystem | % { foreach ($f in 'plain.txt','out.txt') { if (Test-Path "$($_.Root)$f") { "@@FILE $f"; Get-Content "$($_.Root)$f" -Encoding UTF8 } } }
 exit 0

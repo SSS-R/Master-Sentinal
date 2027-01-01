@@ -12,11 +12,11 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix: { accel: [whpx, tcg] }
+      matrix: { accel: [tcg] }
     env: { ACCEL: "${{ matrix.accel }}", LIMIT: 1100, GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
-        run: gh run download 53055297946 -n windows-x64 -D old; mkdir exe; cp old/target/release/*.exe exe/
+        run: gh run download 53197856537 -n exe -D exe
       - shell: powershell
         run: ./.github/dev/vm.ps1
