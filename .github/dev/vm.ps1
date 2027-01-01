@@ -35,7 +35,7 @@ $q = 'C:\msys64\ucrt64\bin'; $env:PATH = "$q;$env:PATH"
 foreach ($d in 'hdd','ssd','nvme','usb') { & "$q\qemu-img.exe" create -q -f raw "$w\$d.img" 64M }
 # A drive that is failing: 18 replaced sectors, past the limit, and 16 that cannot be read.
 $exe = [IO.File]::ReadAllBytes("$q\qemu-system-x86_64.exe"); $l1 = [Text.Encoding]::GetEncoding(28591); $t = $l1.GetString($exe)
-function Patch([byte[]] $from, [byte[]] $to) { $at = $t.IndexOf($l1.GetString($from), [StringComparison]::Ordinal); "patch at $at"; if ($at -ge 0) { [Array]::Copy($to, 0, $exe, $at, $to.Length) } }
+function Patch([int[]] $a, [int[]] $b) { $from = [byte[]]($a | % { [BitConverter]::GetBytes($_) }); $to = [byte[]]($b | % { [BitConverter]::GetBytes($_) }); $at = $t.IndexOf($l1.GetString($from), [StringComparison]::Ordinal); "patch at $at"; if ($at -ge 0) { [Array]::Copy($to, 0, $exe, $at, $to.Length) } }
 if ($env:FAILING) { Patch @(5,3,0,100,100,0,0,0,0,0,0,36) @(5,3,0,30,30,18,0,0,0,0,0,36); Patch @(12,3,0,100,100,0,0,0,0,0,0,0) @(197,18,0,100,100,16,0,0,0,0,0,0) }
 [IO.File]::WriteAllBytes("$q\qemu-test.exe", $exe)
 T 'boot'; Copy-Item .github\dev\batt.aml $w
