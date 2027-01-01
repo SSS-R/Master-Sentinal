@@ -65,8 +65,12 @@ if ($Scene -eq 'warn') {
   $s = 0; [Q]::SHQueryUserNotificationState([ref]$s) | Out-Null; "@@ notification state $s"
   StartNormal $gui; Front; Click 'Settings'; Click 'Keep watching after I close the window, and warn me about new problems'; Start-Sleep 8
   (App).CloseMainWindow() | Out-Null; Start-Sleep 5
-  $busy = 1..6 | % { Start-Process powershell -ArgumentList '-NoProfile','-Command','while($true){}' -WindowStyle Hidden -PassThru }
-  1..12 | % { Start-Sleep 8; if ($_ -ge 7) { Shot "warn$_" 1280 1024 } }; $busy | Stop-Process
+  $free = (Get-PSDrive C).Free; fsutil file createnew C:\fill.bin ($free - 9GB); "C: free $([int]((Get-PSDrive C).Free/1GB)) GB"
+  1..4 | % { Start-Sleep 5; Shot "warn$_" 1280 1024 }
+  $n = if ([Environment]::OSVersion.Version.Build -ge 22000) { 0x4E } else { 0x41 }
+  Add-Type -Namespace K -Name B -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);'
+  [K.B]::keybd_event(0x5B,0,0,[UIntPtr]::Zero); [K.B]::keybd_event($n,0,0,[UIntPtr]::Zero); [K.B]::keybd_event($n,0,2,[UIntPtr]::Zero); [K.B]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'warn-centre' 1280 1024
+  Remove-Item C:\fill.bin
   [Q]::SHQueryUserNotificationState([ref]$s) | Out-Null; "@@ notification state $s"
 }
 if ($Scene -eq 'repair') {
