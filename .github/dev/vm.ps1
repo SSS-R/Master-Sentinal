@@ -33,6 +33,11 @@ Get-ChildItem P:\ -Recurse | Select FullName,Length | Out-String
 $pac | Wait-Job | Receive-Job
 $q = 'C:\msys64\ucrt64\bin'; $env:PATH = "$q;$env:PATH"
 foreach ($d in 'hdd','ssd','nvme','usb') { & "$q\qemu-img.exe" create -q -f raw "$w\$d.img" 64M }
+# A drive that is failing: 18 replaced sectors, past the limit, and 16 that cannot be read.
+$exe = [IO.File]::ReadAllBytes("$q\qemu-system-x86_64.exe"); $l1 = [Text.Encoding]::GetEncoding(28591); $t = $l1.GetString($exe)
+function Patch([byte[]] $from, [byte[]] $to) { $at = $t.IndexOf($l1.GetString($from), [StringComparison]::Ordinal); "patch at $at"; if ($at -ge 0) { [Array]::Copy($to, 0, $exe, $at, $to.Length) } }
+if ($env:FAILING) { Patch @(5,3,0,100,100,0,0,0,0,0,0,36) @(5,3,0,30,30,18,0,0,0,0,0,36); Patch @(12,3,0,100,100,0,0,0,0,0,0,0) @(197,18,0,100,100,16,0,0,0,0,0,0) }
+[IO.File]::WriteAllBytes("$q\qemu-test.exe", $exe)
 T 'boot'; Copy-Item .github\dev\batt.aml $w
 $log = "$w\com1.txt"
 $a = @('-machine','q35','-cpu',$env:CPU,'-smp','4','-m','4096','-accel',$env:ACCEL,
@@ -43,7 +48,7 @@ $a = @('-machine','q35','-cpu',$env:CPU,'-smp','4','-m','4096','-accel',$env:ACC
  '-drive',"if=none,id=n,format=raw,file=$w\nvme.img",'-device','nvme,drive=n,serial=NVME1,id=nv',
  '-device','qemu-xhci','-drive',"if=none,id=u,format=raw,file=$w\usb.img",'-device','usb-storage,drive=u,serial=USB1',
  '-acpitable','file=batt.aml','-vga','std','-display','none','-qmp','tcp:127.0.0.1:4444,server,nowait','-no-reboot')
-$p = Start-Process "$q\qemu-system-x86_64.exe" -ArgumentList ($a | % { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -PassThru -WorkingDirectory $w -RedirectStandardError "$w\err.txt" -RedirectStandardOutput "$w\qo.txt"
+$p = Start-Process "$q\qemu-test.exe" -ArgumentList ($a | % { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -PassThru -WorkingDirectory $w -RedirectStandardError "$w\err.txt" -RedirectStandardOutput "$w\qo.txt"
 Start-Sleep 3
 function Qmp($cmd) { try { $c = New-Object Net.Sockets.TcpClient '127.0.0.1',4444; $s = $c.GetStream(); $r = New-Object IO.StreamReader $s; $wr = New-Object IO.StreamWriter $s; $wr.AutoFlush = $true; $r.ReadLine() | Out-Null
   $wr.WriteLine('{"execute":"qmp_capabilities"}'); $r.ReadLine() | Out-Null; $wr.WriteLine($cmd); $r.ReadLine(); $c.Close() } catch { "qmp: $_" } }

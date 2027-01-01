@@ -232,7 +232,7 @@ fn live(live: &Live, settings: &Settings, laptop: bool, out: &mut Vec<Finding>) 
         let free = volume.free_percent();
         let name = &volume.mount;
         let evidence = vec![format!("{} free of {} ({free:.0}%)", fmt::bytes(volume.free), fmt::bytes(volume.total))];
-        if volume.is_system && volume.free < 5 * GB {
+        if volume.is_system && volume.free < 5 * GB && free < 20.0 {
             f.add(
                 Severity::Critical,
                 format!("{name} has almost no space left"),
