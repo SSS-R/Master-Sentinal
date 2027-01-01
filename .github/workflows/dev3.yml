@@ -12,22 +12,14 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { scene: [events, admin, warn] }
+      matrix: { scene: [uac, warn] }
     env: { GH_TOKEN: "${{ github.token }}" }
     steps: &steps
       - uses: actions/checkout@v4
       - shell: powershell
-        run: gh run download 53199327993 -n exe -D exe
+        run: gh run download 53200503849 -n exe -D exe
       - shell: powershell
         run: ./.github/dev/win11.ps1 -Scene ${{ matrix.scene }}
-  repair:
-    runs-on: windows-11-arm
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix: { scene: [repair], part: [dism, sfc, more] }
-    env: { GH_TOKEN: "${{ github.token }}", PART: "${{ matrix.part }}" }
-    steps: *steps
   w10:
     runs-on: windows-2022
     timeout-minutes: 15

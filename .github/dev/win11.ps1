@@ -3,7 +3,7 @@ param([string] $Scene)
 $gui = "$pwd\exe\MasterSentinal.exe"; $cli = "$pwd\exe\sentinal.exe"
 # The image's first-run privacy questions cover the desktop. They are closed, not answered.
 New-Item -Force HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE | Out-Null; Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE DisablePrivacyExperience 1 -Type DWord
-function Clear-Desk { Get-Process WWAHost,UserOOBEBroker,CloudExperienceHost*,WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3; Get-Process WindowsTerminal,StartMenuExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
+function Clear-Desk { (New-Object -ComObject Shell.Application).MinimizeAll(); Get-Process WWAHost,UserOOBEBroker,CloudExperienceHost*,WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3; Get-Process WindowsTerminal,StartMenuExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
 Clear-Desk
 "@@ on the desktop: $((Get-Process -Id ([P]::At(500,300))).Name); $((Get-Process | ? { $_.Name -match 'OOBE|Experience|WWA|FrameHost' }).Name -join ' ')"
 if ($Scene -ne 'look') { try { Set-DisplayResolution -Width 1280 -Height 1024 -Force } catch { } }
@@ -33,7 +33,16 @@ if ($Scene -eq 'events') {
 }
 if ($Scene -eq 'look') {
   Start-Process $gui; Start-Sleep 6; $r = [Windows.Automation.AutomationElement]::FromHandle((App).MainWindowHandle).Current.BoundingRectangle; "@@ first window $r on a screen of $([Windows.Forms.Screen]::PrimaryScreen.WorkingArea)"; Shot 'first' 1280 1024; Stop-Process -Name MasterSentinal; Start-Sleep 1
-  & $cli; "exit $LASTEXITCODE"; StartNormal $gui; Front; Shot 'w10-overview' 1280 1024; foreach ($page in 'Live','Hardware') { Click $page; Start-Sleep 2; Shot "w10-$page" }; Click 'Settings'; Click 'Keep watching after I close the window, and warn me about new problems'; Shot 'w10-Settings'; (App).CloseMainWindow() | Out-Null; Start-Sleep 5; Elev; Shot 'w10-tray' 1280 1024
+  & $cli; "exit $LASTEXITCODE"; StartNormal $gui; Front; Shot 'w10-overview' 1280 1024; foreach ($page in 'Live','Hardware') { Click $page; Start-Sleep 2; Shot "w10-$page" }; Click 'Settings'; Click 'Keep watching after I close the window, and warn me about new problems'; Shot 'w10-Settings'; (App).CloseMainWindow() | Out-Null; Start-Sleep 5; Elev; Shot 'w10-tray' 1280 1024; Stop-Process -Name MasterSentinal; Remove-Item $env:APPDATA\MasterSentinal -Recurse; $env:PART = 'mem'; $Scene = 'repair'
+}
+if ($Scene -eq 'uac') {
+  # A second administrator, who starts programs with normal rights as on a home PC. Exists only on this throwaway machine.
+  $pw = ConvertTo-SecureString ([guid]::NewGuid().ToString() + 'aA1!') -AsPlainText -Force
+  New-LocalUser tester -Password $pw | Out-Null; Add-LocalGroupMember Administrators tester
+  Start-Process $gui -Credential (New-Object Management.Automation.PSCredential tester, $pw) -WorkingDirectory C:\; Start-Sleep 25; Front; '@@BEFORE'; Elev; Shot 'uac-before'
+  Click 'Repair'; Click 'Restart as administrator'; Start-Sleep 12; '@@AFTER'; Elev; Front; Click 'Repair'; Shot 'uac-after'
+  '@@ NORMAL START WHILE ELEVATED RUNS'; Click 'Settings'; Click 'Keep watching after I close the window, and warn me about new problems'; (App).CloseMainWindow() | Out-Null; Start-Sleep 3; Shot 'uac-closed'
+  Start-Process $gui -Credential (New-Object Management.Automation.PSCredential tester, $pw) -WorkingDirectory C:\; Start-Sleep 8; Elev; Shot 'uac-reopened'
 }
 if ($Scene -eq 'admin') {
   runas /trustlevel:0x20000 $gui; Start-Sleep 9; Front; "@@BEFORE"; Elev; Shot 'adm-before'
@@ -69,10 +78,9 @@ if ($Scene -eq 'repair') {
   $e = ([char]0x2026).ToString()
   if ($env:PART -eq 'dism') { Press "Repair$e" 0; Press 'Repair' -1; Start-Sleep 5; Wait-Tool 'Dism'; Shot 'rep-dism' }
   if ($env:PART -eq 'sfc') { Press "Repair$e" 1; Press 'Repair' -1; Start-Sleep 5; Wait-Tool 'sfc'; Shot 'rep-sfc' }
-  if ($env:PART -eq 'more') {
+  if ($env:PART -match 'more|mem') {
     [Windows.Forms.Cursor]::Position = New-Object Drawing.Point 600,500; 1..30 | % { [W]::mouse_event(0x800,0,0,[uint32]4294967176,[IntPtr]::Zero); Start-Sleep -Milliseconds 30 }; Start-Sleep 1; Shot 'rep-more'
-    Press "Run$e" -1; Shot 'rep-chkdsk-ask'; Press 'Run' -1; Start-Sleep 4; Wait-Tool 'chkdsk'; Shot 'rep-chkdsk'
-    Press "Open$e" 0; Press 'Open' -1; Start-Sleep 5; Shot 'rep-memtest' 1280 1024; Get-Process mdsched,verifier* -ErrorAction SilentlyContinue | Stop-Process
+    Press "Open$e" 0; Shot 'rep-mem-ask'; Press 'Open' -1; Start-Sleep 5; Shot 'rep-memtest' 1280 1024; Get-Process mdsched,verifier* -ErrorAction SilentlyContinue | Stop-Process
   }
 }
 if (-not (App)) { '@@ app not running' }
