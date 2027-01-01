@@ -1,0 +1,20 @@
+name: dev
+on:
+  push:
+    branches: ["claude/**"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recon:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env: { TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: ./.github/dev/recon.ps1
