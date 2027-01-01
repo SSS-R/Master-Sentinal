@@ -19,8 +19,8 @@ use windows::Win32::UI::Shell::{
     SHQueryUserNotificationState, SIGDN_FILESYSPATH, ShellExecuteW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetForegroundWindow, GetWindowRect, IsIconic, MB_ICONERROR, MessageBoxW, SW_RESTORE, SW_SHOWNORMAL, SWP_NOACTIVATE,
-    SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindow,
+    FindWindowW, GetForegroundWindow, GetWindowRect, IsIconic, IsZoomed, MB_ICONERROR, MessageBoxW, SW_RESTORE, SW_SHOWNORMAL,
+    SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindow,
 };
 use windows::core::{PCWSTR, Result, w};
 use windows_registry::CURRENT_USER;
@@ -165,7 +165,9 @@ pub fn fit_to_screen() {
     let (mut now, mut screen) = (RECT::default(), MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() });
     // SAFETY: both structures outlive the calls, and the second carries its size.
     unsafe {
-        if GetWindowRect(window, &mut now).is_err()
+        if IsIconic(window).as_bool()
+            || IsZoomed(window).as_bool()
+            || GetWindowRect(window, &mut now).is_err()
             || !GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mut screen).as_bool()
         {
             return;
