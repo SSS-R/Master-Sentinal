@@ -6,15 +6,25 @@ permissions:
   contents: read
   actions: read
 jobs:
-  recon:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -p sentinal-win -- --nocapture
+      - run: cargo build --locked --release
+      - uses: actions/upload-artifact@v4
+        with: { name: exe, path: target/release/*.exe }
+  vm:
+    runs-on: windows-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix:
-        os: [windows-latest, windows-11-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    env: { TOKEN: "${{ github.token }}" }
+      matrix: { accel: [whpx, tcg] }
+    env: { ACCEL: "${{ matrix.accel }}", LIMIT: 1500, GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
-        run: ./.github/dev/recon.ps1
+        run: gh run download 53055297946 -n windows-x64 -D old; mkdir exe; cp old/target/release/*.exe exe/
+      - shell: powershell
+        run: ./.github/dev/vm.ps1
