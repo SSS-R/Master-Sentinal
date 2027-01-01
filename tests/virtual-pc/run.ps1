@@ -46,17 +46,17 @@ foreach ($drive in 'hdd', 'ssd', 'nvme', 'usb') { qemu-img create -q -f raw "$Wo
 
 # QEMU's SATA drives always report good values from a fixed table. In a copy of
 # QEMU, the table says 18 replaced sectors, past the limit, and 16 unreadable.
-$program = [IO.File]::ReadAllBytes("$qemu\bin\qemu-system-x86_64.exe")
+$bytes = [IO.File]::ReadAllBytes("$qemu\bin\qemu-system-x86_64.exe")
 $latin = [Text.Encoding]::GetEncoding(28591)
-$text = $latin.GetString($program)
+$text = $latin.GetString($bytes)
 function Set-Reading([int[]] $old, [int[]] $new) {
     $at = $text.IndexOf($latin.GetString([byte[]]($old | ForEach-Object { [BitConverter]::GetBytes($_) })), [StringComparison]::Ordinal)
     if ($at -lt 0) { throw "this QEMU has no reading $($old[0])" }
-    [Buffer]::BlockCopy($new, 0, $program, $at, 4 * $new.Length)
+    [Buffer]::BlockCopy($new, 0, $bytes, $at, 4 * $new.Length)
 }
 Set-Reading 5, 3, 0, 100, 100, 0, 0, 0, 0, 0, 0, 36 5, 3, 0, 30, 30, 18, 0, 0, 0, 0, 0, 36
 Set-Reading 12, 3, 0, 100, 100, 0, 0, 0, 0, 0, 0, 0 197, 18, 0, 100, 100, 16, 0, 0, 0, 0, 0, 0
-[IO.File]::WriteAllBytes("$qemu\bin\qemu-failing.exe", $program)
+[IO.File]::WriteAllBytes("$qemu\bin\qemu-failing.exe", $bytes)
 Copy-Item "$here\battery.aml" $Work
 
 Write-Host 'Starting the virtual PC'

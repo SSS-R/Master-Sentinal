@@ -14,7 +14,10 @@ use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTask
 use windows::Win32::System::SystemInformation::{GetSystemDirectoryW, GetWindowsDirectoryW};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
-use windows::Win32::UI::Shell::{FileSaveDialog, IFileSaveDialog, IsUserAnAdmin, SIGDN_FILESYSPATH, ShellExecuteW};
+use windows::Win32::UI::Shell::{
+    FileSaveDialog, IFileSaveDialog, IsUserAnAdmin, QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
+    SHQueryUserNotificationState, SIGDN_FILESYSPATH, ShellExecuteW,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetForegroundWindow, GetWindowRect, IsIconic, MB_ICONERROR, MessageBoxW, SW_RESTORE, SW_SHOWNORMAL, SWP_NOACTIVATE,
     SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindow,
@@ -25,6 +28,13 @@ use windows_registry::CURRENT_USER;
 pub fn is_elevated() -> bool {
     // SAFETY: no arguments.
     unsafe { IsUserAnAdmin() }.as_bool()
+}
+
+/// Whether a game, film or presentation fills the screen.
+pub fn in_full_screen() -> bool {
+    // SAFETY: no arguments.
+    let state = unsafe { SHQueryUserNotificationState() };
+    state.is_ok_and(|s| [QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE].contains(&s))
 }
 
 /// Asks Windows to start this app again as administrator. `false` when the

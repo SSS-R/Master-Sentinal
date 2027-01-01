@@ -29,6 +29,8 @@ struct App {
     window: AppWindow,
     state: RefCell<State>,
     alerts: RefCell<Alerts>,
+    /// Title and text of a warning that waits for a full-screen app to end.
+    held_warning: RefCell<Option<(String, String)>>,
     recorder: RefCell<Recorder>,
     store: Option<win::Store>,
     tray: RefCell<Option<win::Tray>>,
@@ -79,6 +81,7 @@ pub fn run() {
         window,
         state: RefCell::new(state),
         alerts: RefCell::default(),
+        held_warning: RefCell::default(),
         recorder: RefCell::default(),
         store,
         tray: RefCell::new(start_tray()),
@@ -266,6 +269,7 @@ impl App {
             return;
         }
         self.alerts.borrow_mut().update(&state.diagnosis, now);
+        self.held_warning.take();
         self.set_pace(if self.window.window().is_minimized() { PACE_HIDDEN_MS } else { PACE_SHOWN_MS });
         view::show_live(&self.window, &state);
         if changed {
@@ -283,9 +287,17 @@ impl App {
             news.retain(|finding| finding.severity == Severity::Critical);
             self.signing_in.set(state.scanned_at.is_none());
         }
-        if let (Some(tray), Some(first)) = (&*self.tray.borrow(), news.first()) {
+        let mut held = self.held_warning.borrow_mut();
+        if let Some(first) = news.first() {
             let more = if news.len() > 1 { format!(" And {} more.", news.len() - 1) } else { String::new() };
-            tray.warn(&first.title, &format!("{}{more}", first.action));
+            *held = Some((first.title.clone(), format!("{}{more}", first.action)));
+        }
+        // Windows would drop it during a game or a film.
+        if held.is_some()
+            && !win::in_full_screen()
+            && let (Some(tray), Some((title, text))) = (&*self.tray.borrow(), held.take())
+        {
+            tray.warn(&title, &text);
         }
     }
 
