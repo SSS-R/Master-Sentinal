@@ -16,13 +16,22 @@ function Shot($label, $w = 1100, $h = 780) {
   $m = New-Object IO.MemoryStream; $b.Save($m, [Drawing.Imaging.ImageFormat]::Png)
   Send64 $label $m.ToArray()
 }
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class P { [StructLayout(LayoutKind.Sequential)] public struct Pt { public int x, y; }
+[DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Pt p); [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int id);
+public static int At(int x, int y) { int id; var p = new Pt(); p.x = x; p.y = y; GetWindowThreadProcessId(WindowFromPoint(p), out id); return id; } }
+"@
+# Clicks only when the app itself is under the mouse.
+function Hit($x, $y) { $on = Get-Process -Id ([P]::At($x, $y)) -ErrorAction SilentlyContinue; if ($on.Name -ne 'MasterSentinal') { Write-Host "@@ not clicked, $($on.Name) is there"; return $false }; $true }
 function App { Get-Process MasterSentinal -ErrorAction SilentlyContinue }
 function Click($name) {
   $root = [Windows.Automation.AutomationElement]::FromHandle((App).MainWindowHandle)
   $e = $root.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ? { $_.Current.Name -eq $name -or $_.Current.Name -like "$name, *" } | Select -First 1
   if (-not $e) { Write-Host "NOT FOUND: $name"; return }
   $r = $e.Current.BoundingRectangle
-  [Windows.Forms.Cursor]::Position = New-Object Drawing.Point ([int]($r.X + [math]::Min(20, $r.Width/2))), ([int]($r.Y + $r.Height/2))
+  $x = [int]($r.X + [math]::Min(20, $r.Width/2)); $y = [int]($r.Y + $r.Height/2); if (-not (Hit $x $y)) { return }
+  [Windows.Forms.Cursor]::Position = New-Object Drawing.Point $x, $y
   Start-Sleep -Milliseconds 100
   [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4,0,0,0,[IntPtr]::Zero)
   Start-Sleep 1

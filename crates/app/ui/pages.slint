@@ -257,8 +257,13 @@ component ProcessList inherits VerticalLayout {
     horizontal-stretch: 1;
     // Both lists share the width evenly, whatever the names are.
     preferred-width: 100px;
+    alignment: start;
     Heading { text: root.title; }
     Rectangle { height: 6px; }
+    if root.rows.length == 0: Words {
+        text: "Nothing uses 0.1% or more.";
+        tone: Tone.muted;
+    }
     for row in root.rows: VerticalLayout {
         Rule { }
         HorizontalLayout {

@@ -1,11 +1,14 @@
 param([string] $Scene)
 . $PSScriptRoot\lib.ps1
 $gui = "$pwd\exe\MasterSentinal.exe"; $cli = "$pwd\exe\sentinal.exe"
+# The image's first-run privacy questions cover the desktop. They are closed, not answered.
+Get-Process WWAHost,UserOOBEBroker,CloudExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+"@@ on the desktop: $((Get-Process -Id ([P]::At(500,300))).Name); $((Get-Process | ? { $_.Name -match 'OOBE|Experience|WWA|FrameHost' }).Name -join ' ')"
 try { Set-DisplayResolution -Width 1280 -Height 1024 -Force } catch { }
 if ($Scene -eq 'events') {
   # Real records through Windows' own logging, the way drivers write them.
   function Put($source, $code, $type, [string[]] $text) {
-    try { [Diagnostics.EventLog]::WriteEvent($source, (New-Object Diagnostics.EventInstance ([long]$code), 0, $type), $text); "put $source $code" } catch { "put $source failed: $_" } }
+    try { [Diagnostics.EventLog]::WriteEvent($source, (New-Object Diagnostics.EventInstance ([long]($code -band 0xFFFFFFFFL)), 0, $type), $text); "put $source $code" } catch { "put $source failed: $_" } }
   Put 'disk' 0xC0040007 Error @('\Device\Harddisk0\DR0')
   Put 'disk' 0x80040099 Warning @('\Device\Harddisk1\DR1','0x1','0x2')
   Put 'storahci' 0x80040081 Warning @('\Device\RaidPort0')
@@ -56,7 +59,7 @@ if ($Scene -eq 'warn') {
 if ($Scene -eq 'repair') {
   Start-Process $gui; Start-Sleep 8; Front; Click 'Repair'
   $root = [Windows.Automation.AutomationElement]::FromHandle((App).MainWindowHandle)
-  function Press($name, $n) { $all = @($root.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ? { $_.Current.Name -eq $name }); "buttons '$name': $($all.Count)"; $r = $all[$n].Current.BoundingRectangle
+  function Press($name, $n) { $all = @($root.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ? { $_.Current.Name -eq $name }); "buttons '$name': $($all.Count)"; if (-not $all.Count) { return }; $r = $all[$n].Current.BoundingRectangle; if (-not (Hit ([int]($r.X + 20)) ([int]($r.Y + $r.Height/2)))) { return }
     [Windows.Forms.Cursor]::Position = New-Object Drawing.Point ([int]($r.X + 20)), ([int]($r.Y + $r.Height/2)); Start-Sleep -Milliseconds 100; [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep 1 }
   function Wait-Tool($n) { for ($i = 0; $i -lt 90 -and (Get-Process $n -ErrorAction SilentlyContinue); $i++) { Start-Sleep 10 }; Start-Sleep 3; Write-Host "@@ $n ended $(Get-Date -Format T)" }
   $e = ([char]0x2026).ToString()

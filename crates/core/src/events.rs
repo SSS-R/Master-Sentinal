@@ -158,7 +158,11 @@ pub fn classify(event: &RawEvent) -> Option<CrashEvent> {
         }
         ("Application Error", 1000) => {
             let module = event.named("ModuleName").unwrap_or_else(|| event.nth(3));
-            (CrashKind::AppCrash, app_name(event), if module.is_empty() { String::new() } else { format!("Failed in {module}.") })
+            (
+                CrashKind::AppCrash,
+                app_name(event),
+                if module.is_empty() || module == "unknown" { String::new() } else { format!("Failed in {module}.") },
+            )
         }
         ("Application Hang", 1002) => (CrashKind::AppHang, app_name(event), "Stopped responding and was closed.".into()),
         _ => return None,
