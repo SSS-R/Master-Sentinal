@@ -22,6 +22,10 @@ The screens can be worked on without Windows.
 `cargo run -p sentinal-app --example screens -- some-folder` draws every page
 with a made-up PC.
 
+`tests/virtual-pc` starts Windows in a virtual PC with failing drives and a worn
+battery, and checks that `sentinal.exe` names them. Each pull request that
+changes the code runs it.
+
 ## Rules for checks
 
 - A problem needs a value that was read and is bad. "Could not read it" is

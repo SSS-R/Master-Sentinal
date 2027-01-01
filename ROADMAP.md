@@ -2,8 +2,9 @@
 
 Next, roughly in this order:
 
-1. **Reports from real PCs.** The readings are tested on GitHub's Windows
-   machines, which have no graphics card, no battery and no SATA drive.
+1. **Reports from real PCs.** Graphics card readings have never met a real
+   graphics card. SATA drives and a battery were only tested in a
+   [virtual PC](tests/virtual-pc).
 2. **A signed exe**, so that SmartScreen stops warning about it.
 3. **winget**, once a stable 2.0 is out.
 4. **USB drives.** Many USB adapters can pass health data on, each in its own way.

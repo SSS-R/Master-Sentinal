@@ -37,7 +37,8 @@ score either; [docs/decisions.md](docs/decisions.md) says why.
 
 > Version 2 is a beta and has no release yet. Until then, each
 > [CI run](https://github.com/SSS-R/Master-Sentinal/actions/workflows/ci.yml)
-> has the exes under Artifacts, for anyone signed in to GitHub.
+> has the exes under Artifacts, for anyone signed in to GitHub. Graphics card
+> readings are the one part that has not met real hardware yet.
 
 Download `MasterSentinal.exe` from
 [Releases](https://github.com/SSS-R/Master-Sentinal/releases) and start it.

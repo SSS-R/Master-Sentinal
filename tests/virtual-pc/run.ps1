@@ -27,8 +27,8 @@ $image = "$Work\boot.wim"
 dism /English /Quiet /Mount-Wim "/WimFile:$image" /Index:1 "/MountDir:$Work\image"
 $system = "$Work\image\Windows\System32"
 Copy-Item $Program "$system\sentinal.exe"
-Copy-Item "$here\start.cmd" $system
-Set-Content "$system\winpeshl.ini" "[LaunchApps]`r`n%SYSTEMROOT%\System32\cmd.exe, /c start.cmd" -Encoding ascii
+Copy-Item "$here\diagnose.cmd" $system
+Set-Content "$system\winpeshl.ini" "[LaunchApps]`r`n%SYSTEMROOT%\System32\cmd.exe, /c %SYSTEMROOT%\System32\diagnose.cmd" -Encoding ascii
 dism /English /Quiet /Unmount-Wim "/MountDir:$Work\image" /Commit
 if ($LASTEXITCODE) { throw 'the recovery image could not be changed' }
 
