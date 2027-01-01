@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: { accel: [whpx, tcg] }
-    env: { ACCEL: "${{ matrix.accel }}", LIMIT: 1500, GH_TOKEN: "${{ github.token }}" }
+    env: { ACCEL: "${{ matrix.accel }}", LIMIT: 1100, GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
       - shell: powershell

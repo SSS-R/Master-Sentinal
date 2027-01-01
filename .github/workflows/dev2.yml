@@ -37,3 +37,10 @@ jobs:
       matrix: { scene: [repair], part: [dism, sfc, more] }
     env: { PART: "${{ matrix.part }}" }
     steps: *steps
+  w10:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      matrix: { scene: [look] }
+    steps: *steps

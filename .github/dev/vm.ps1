@@ -21,7 +21,7 @@ Get-ChildItem P:\ -Recurse | Select FullName,Length | Out-String
 $pac | Wait-Job | Receive-Job
 $q = 'C:\msys64\ucrt64\bin'; $env:PATH = "$q;$env:PATH"
 foreach ($d in 'hdd','ssd','nvme','usb') { & "$q\qemu-img.exe" create -q -f raw "$w\$d.img" 64M }
-T 'boot'
+T 'boot'; Copy-Item .github\dev\batt.aml $w
 $log = "$w\com1.txt"
 $a = @('-machine','q35','-cpu','max','-smp','4','-m','4096','-accel',$env:ACCEL,
  '-drive',"if=pflash,format=raw,readonly=on,file=$($q -replace 'bin$','share\qemu\edk2-x86_64-code.fd')",
@@ -30,8 +30,8 @@ $a = @('-machine','q35','-cpu','max','-smp','4','-m','4096','-accel',$env:ACCEL,
  '-drive',"if=none,id=s,format=raw,file=$w\ssd.img",'-device','ide-hd,drive=s,bus=ide.2,serial=SSD1,rotation_rate=1,model=TESTSSD',
  '-drive',"if=none,id=n,format=raw,file=$w\nvme.img",'-device','nvme,drive=n,serial=NVME1,id=nv',
  '-device','qemu-xhci','-drive',"if=none,id=u,format=raw,file=$w\usb.img",'-device','usb-storage,drive=u,serial=USB1',
- '-acpitable',"file=$pwd\.github\dev\batt.aml",'-vga','std','-display','none','-serial',"file:$log",'-qmp','tcp:127.0.0.1:4444,server,nowait','-no-reboot')
-$p = Start-Process "$q\qemu-system-x86_64.exe" -ArgumentList ($a | % { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -PassThru -RedirectStandardError "$w\err.txt" -RedirectStandardOutput "$w\qo.txt"
+ '-acpitable','file=batt.aml','-vga','std','-display','none','-serial',"file:$log",'-qmp','tcp:127.0.0.1:4444,server,nowait','-no-reboot')
+$p = Start-Process "$q\qemu-system-x86_64.exe" -ArgumentList ($a | % { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -PassThru -WorkingDirectory $w -RedirectStandardError "$w\err.txt" -RedirectStandardOutput "$w\qo.txt"
 Start-Sleep 3
 function Qmp($cmd) { try { $c = New-Object Net.Sockets.TcpClient '127.0.0.1',4444; $s = $c.GetStream(); $r = New-Object IO.StreamReader $s; $wr = New-Object IO.StreamWriter $s; $wr.AutoFlush = $true; $r.ReadLine() | Out-Null
   $wr.WriteLine('{"execute":"qmp_capabilities"}'); $r.ReadLine() | Out-Null; $wr.WriteLine($cmd); $r.ReadLine(); $c.Close() } catch { "qmp: $_" } }

@@ -26,6 +26,9 @@ if ($Scene -eq 'events') {
   '@@BOOT'; $j.snapshot.deep.startup.boot | ConvertTo-Json -Depth 5; '@@DRIVES'; $j.snapshot.deep.drives | ConvertTo-Json -Depth 8; '@@SEC'; $j.snapshot.deep.security | ConvertTo-Json -Depth 6; '@@LIVE'; $j.snapshot.live.gpus | ConvertTo-Json; $j.snapshot.deep.displays | ConvertTo-Json -Depth 5; $j.snapshot.deep.updates.history.value | Select -First 6 | ConvertTo-Json
   StartNormal $gui; Front; Shot 'w11-overview'; Click 'Crashes'; Shot 'w11-crashes'; Click 'Drives'; Shot 'w11-drives'; Click 'Security'; Shot 'w11-security'
 }
+if ($Scene -eq 'look') {
+  & $cli; "exit $LASTEXITCODE"; StartNormal $gui; Front; Shot 'w10-overview' 1280 1024; foreach ($page in 'Live','Hardware') { Click $page; Start-Sleep 2; Shot "w10-$page" }; Click 'Settings'; Click 'Keep watching after I close the window, and warn me about new problems'; Shot 'w10-Settings'; (App).CloseMainWindow() | Out-Null; Start-Sleep 5; Elev; Shot 'w10-tray' 1280 1024
+}
 if ($Scene -eq 'admin') {
   StartNormal $gui; Front; "@@BEFORE"; Elev; Shot 'adm-before'
   Click 'Repair'; Click 'Restart as administrator'; Start-Sleep 8; "@@AFTER"; Elev
