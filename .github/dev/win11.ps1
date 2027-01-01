@@ -2,7 +2,7 @@ param([string] $Scene)
 . $PSScriptRoot\lib.ps1
 $gui = "$pwd\exe\MasterSentinal.exe"; $cli = "$pwd\exe\sentinal.exe"
 # The image's first-run privacy questions cover the desktop. They are closed, not answered.
-Get-Process WWAHost,UserOOBEBroker,CloudExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+Get-Process WWAHost,UserOOBEBroker,CloudExperienceHost*,WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3; Get-Process WindowsTerminal,StartMenuExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
 "@@ on the desktop: $((Get-Process -Id ([P]::At(500,300))).Name); $((Get-Process | ? { $_.Name -match 'OOBE|Experience|WWA|FrameHost' }).Name -join ' ')"
 try { Set-DisplayResolution -Width 1280 -Height 1024 -Force } catch { }
 if ($Scene -eq 'events') {

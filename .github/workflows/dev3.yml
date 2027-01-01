@@ -2,7 +2,7 @@ name: dev3
 on:
   push:
     branches: ["claude/**"]
-    paths: [".github/dev/*.ps1", .github/workflows/dev3.yml]
+    paths: [".github/dev/lib.ps1", ".github/dev/win11.ps1", .github/workflows/dev3.yml]
 permissions:
   contents: read
   actions: read

@@ -399,7 +399,10 @@ fn crashes(deep: &Deep, failing: &[u32], now: Unix, out: &mut Vec<Finding>) {
         let mut lines: Vec<_> = events
             .iter()
             .take(4)
-            .map(|e| format!("{}: {}", fmt::date_time(e.at), if e.subject.is_empty() { e.kind.label() } else { &e.subject }))
+            .map(|e| {
+                let what = if e.subject.is_empty() { e.kind.label().to_owned() } else { name_drive(deep, &e.subject) };
+                format!("{}: {what}", fmt::date_time(e.at))
+            })
             .collect();
         if events.len() > 4 {
             lines.push(format!("and {} more", events.len() - 4));
@@ -464,7 +467,7 @@ fn crashes(deep: &Deep, failing: &[u32], now: Unix, out: &mut Vec<Finding>) {
         subjects.dedup();
         f.add(
             if recent(&disk) >= 5 { Severity::Critical } else { Severity::Warning },
-            format!("Windows logged {} reading or writing {}", fmt::plural(disk.len() as i64, "error"), subjects.join(" and ")),
+            format!("Windows logged {} reading or writing {}", fmt::plural(disk.len() as i64, "error"), fmt::join(&subjects)),
             format!("The latest: {}", disk[0].detail),
             Suspect::Storage.next_step(),
             list(&disk),

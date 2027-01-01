@@ -76,6 +76,15 @@ pub fn plural(count: i64, noun: &str) -> String {
     if count == 1 { format!("1 {noun}") } else { format!("{count} {noun}s") }
 }
 
+/// `a, b and c`
+pub fn join(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [only] => only.clone(),
+        [first @ .., last] => format!("{} and {last}", first.join(", ")),
+    }
+}
+
 pub fn now() -> Unix {
     Utc::now().timestamp()
 }
@@ -102,5 +111,11 @@ mod tests {
         assert_eq!(ago(100, 90), "just now");
         assert_eq!(ago(0, 3600), "1 hour ago");
         assert_eq!(ago(0, 200_000), "2 days ago");
+    }
+
+    #[test]
+    fn lists_read_like_a_sentence() {
+        let join = |items: &[&str]| join(&items.iter().map(|i| i.to_string()).collect::<Vec<_>>());
+        assert_eq!((join(&["a"]).as_str(), join(&["a", "b"]).as_str(), join(&["a", "b", "c"]).as_str()), ("a", "a and b", "a, b and c"));
     }
 }
