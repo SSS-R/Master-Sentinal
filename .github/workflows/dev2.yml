@@ -1,0 +1,39 @@
+name: dev2
+on:
+  push:
+    branches: ["claude/**"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -p sentinal-win -- --nocapture
+      - run: cargo build --locked --release
+      - uses: actions/upload-artifact@v4
+        with: { name: exe, path: target/release/*.exe }
+  w11:
+    needs: build
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { scene: [events, admin, warn] }
+    steps: &steps
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: exe, path: exe }
+      - shell: powershell
+        run: ./.github/dev/win11.ps1 -Scene ${{ matrix.scene }}
+  repair:
+    needs: build
+    runs-on: windows-11-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { scene: [repair], part: [dism, sfc, more] }
+    env: { PART: "${{ matrix.part }}" }
+    steps: *steps
