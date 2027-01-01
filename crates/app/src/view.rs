@@ -149,12 +149,12 @@ fn meters(state: &State) -> Vec<Meter> {
             _ => fmt::bytes(used),
         });
         let temperature = gpu.temperature_c.map(|c| format!("{c:.0} °C"));
-        let hot = gpu.temperature_c.is_some_and(|c| c >= state.settings.gpu_warn_c as f32);
+        let warned = state.diagnosis.findings.iter().find(|f| f.area == Area::Live && f.title.starts_with(&gpu.name));
         rows.push(Meter {
             label: gpu.name.as_str().into(),
             value: gpu.load.map_or("not stated".into(), |load| format!("{load:.0}%")).into(),
             note: [temperature, memory].into_iter().flatten().collect::<Vec<_>>().join(", ").into(),
-            tone: if hot { Tone::Warning } else { Tone::Plain },
+            tone: warned.map_or(Tone::Plain, |f| tone(f.severity)),
             points: points(&|l| l.gpus.get(index).and_then(|g| g.load).unwrap_or(-1.0)),
             ..Default::default()
         });
@@ -269,7 +269,7 @@ fn drive(drive: &Drive, state: &State) -> DriveView {
     .filter(|text| !text.is_empty())
     .collect();
     let (has_limits, attributes) = match drive.smart.ok() {
-        Some(Smart::Ata(ata)) => (true, ata.attributes.iter().map(ata_row).collect()),
+        Some(Smart::Ata(ata)) => (true, ata.attributes.iter().map(|a| ata_row(ata, a, drive.is_ssd == Some(true))).collect()),
         Some(Smart::Nvme(nvme)) => (false, nvme_rows(nvme)),
         None => (false, Vec::new()),
     };
@@ -282,18 +282,18 @@ fn drive(drive: &Drive, state: &State) -> DriveView {
     DriveView { name: name.into(), facts: facts.join(", ").into(), verdict: verdict.into(), tone, has_limits, attributes: list(attributes) }
 }
 
-fn ata_row(a: &AtaAttribute) -> AttributeRow {
+fn ata_row(ata: &AtaHealth, a: &AtaAttribute, is_ssd: bool) -> AttributeRow {
     let past_limit = a.pre_fail && a.threshold > 0 && a.current <= a.threshold;
+    let value = ata.value(a.id).unwrap_or(a.raw);
     let tone = match a.id {
-        _ if past_limit => Tone::Critical,
-        5 | 187 | 197 | 198 if a.raw > 0 => Tone::Critical,
-        199 if a.raw > 0 => Tone::Warning,
+        id if past_limit || ata.damage(is_ssd).any(|(damaged, _)| damaged == id) => Tone::Critical,
+        199 if value > 0 => Tone::Warning,
         _ => Tone::Plain,
     };
     let value = match a.id {
-        190 | 194 => format!("{} °C", a.raw & 0xff),
-        9 => hours(a.raw & 0xffff_ffff),
-        _ => a.raw.to_string(),
+        190 | 194 => format!("{value} °C"),
+        9 => hours(value),
+        _ => value.to_string(),
     };
     AttributeRow {
         id: a.id.to_string().into(),
@@ -357,6 +357,9 @@ fn crashes(data: &Data, deep: &Deep, now: Unix) {
     let system = log.events.iter().filter(|e| e.kind.is_system()).count();
     let mut summary = match (system, log.events.len() - system) {
         (0, 0) => format!("Windows recorded no crashes and no hardware errors in the last {} days.", log.days),
+        (0, other) => {
+            format!("Windows logged {} in the last {} days. The whole PC never went down.", fmt::plural(other as i64, "problem"), log.days)
+        }
         (system, other) => format!(
             "In the last {} days the whole PC went down {}, and Windows logged {}.",
             log.days,

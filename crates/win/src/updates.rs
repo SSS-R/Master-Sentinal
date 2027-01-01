@@ -12,6 +12,8 @@ use windows_registry::LOCAL_MACHINE;
 
 /// Threat lists for Defender arrive daily and would hide a missing Windows update.
 const DAILY_UPDATES: [&str; 2] = ["KB2267602", "KB4052623"];
+/// Updates of Store apps, which Windows retries by itself until they work.
+const STORE_SERVICE: &str = "855E8A7C-ECB4-4CA3-B045-1DFA50104289";
 const LATEST: i32 = 200;
 
 pub fn updates() -> Updates {
@@ -64,7 +66,8 @@ fn history() -> Result<Vec<InstalledUpdate>> {
         for index in 0..entries.Count()? {
             let entry = entries.get_Item(index)?;
             let title = entry.Title()?.to_string();
-            if entry.Operation()? != uoInstallation || DAILY_UPDATES.iter().any(|kb| title.contains(kb)) {
+            let from_store = entry.ServiceID()?.to_string().eq_ignore_ascii_case(STORE_SERVICE);
+            if entry.Operation()? != uoInstallation || from_store || DAILY_UPDATES.iter().any(|kb| title.contains(kb)) {
                 continue;
             }
             let result = entry.ResultCode()?;

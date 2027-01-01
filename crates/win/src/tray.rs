@@ -3,6 +3,7 @@
 use crate::common::wide;
 use sentinal_core::brand;
 use std::cell::RefCell;
+use std::sync::{Arc, Mutex};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
@@ -25,7 +26,12 @@ const WAKE: u32 = WM_APP + 4;
 const CLASS: PCWSTR = w!("MasterSentinalTray");
 const APP_ICON: u16 = 1;
 
+/// Title and text of the next notification. They do not travel inside the
+/// message, because any program may post one.
+type Warning = Arc<Mutex<Option<(String, String)>>>;
+
 struct State {
+    warning: Warning,
     listener: Box<dyn Fn(TrayEvent)>,
     visible: bool,
     taskbar_created: u32,
@@ -36,14 +42,20 @@ thread_local! {
 }
 
 /// Lives on a thread of its own with a hidden window. Dropping it removes the icon.
-pub struct Tray(isize);
+pub struct Tray {
+    window: isize,
+    warning: Warning,
+}
 
 impl Tray {
     /// `listener` is called on the icon's thread.
     pub fn start(listener: impl Fn(TrayEvent) + Send + 'static) -> Option<Self> {
         let (sender, window) = std::sync::mpsc::channel();
+        let warning = Warning::default();
+        let shared = warning.clone();
         std::thread::spawn(move || {
             STATE.set(Some(State {
+                warning: shared,
                 listener: Box::new(listener),
                 visible: false,
                 // SAFETY: a constant string.
@@ -61,31 +73,28 @@ impl Tray {
                 unsafe { DispatchMessageW(&message) };
             }
         });
-        window.recv().ok().flatten().map(Tray)
+        window.recv().ok().flatten().map(|window| Tray { window, warning })
     }
 
     pub fn show(&self, visible: bool) {
-        self.post(SHOW, WPARAM(visible as usize), LPARAM(0));
+        self.post(SHOW, visible as usize);
     }
 
     /// Shows a notification. Needs a visible icon.
     pub fn warn(&self, title: &str, text: &str) {
-        let content = Box::into_raw(Box::new((title.to_owned(), text.to_owned())));
-        if !self.post(WARN, WPARAM(0), LPARAM(content as isize)) {
-            // SAFETY: the message was not delivered, so nobody else owns it.
-            drop(unsafe { Box::from_raw(content) });
-        }
+        *self.warning.lock().unwrap_or_else(|e| e.into_inner()) = Some((title.to_owned(), text.to_owned()));
+        self.post(WARN, 0);
     }
 
-    fn post(&self, message: u32, wparam: WPARAM, lparam: LPARAM) -> bool {
+    fn post(&self, message: u32, value: usize) {
         // SAFETY: posting to a window that may be gone fails cleanly.
-        unsafe { PostMessageW(Some(HWND(self.0 as *mut _)), message, wparam, lparam) }.is_ok()
+        let _ = unsafe { PostMessageW(Some(HWND(self.window as *mut _)), message, WPARAM(value), LPARAM(0)) };
     }
 }
 
 impl Drop for Tray {
     fn drop(&mut self) {
-        self.post(WM_CLOSE, WPARAM(0), LPARAM(0));
+        self.post(WM_CLOSE, 0);
     }
 }
 
@@ -145,9 +154,10 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, wparam: WPARAM,
             }
         }
         WARN => {
-            // SAFETY: `warn` gave up this box when it posted the message.
-            let content = unsafe { Box::from_raw(lparam.0 as *mut (String, String)) };
-            notify(window, NIM_MODIFY, Some(&content));
+            let warning = STATE.with_borrow(|s| s.as_ref().and_then(|s| s.warning.lock().unwrap_or_else(|e| e.into_inner()).take()));
+            if let Some(warning) = warning {
+                notify(window, NIM_MODIFY, Some(&warning));
+            }
         }
         WM_CLOSE => {
             notify(window, NIM_DELETE, None);

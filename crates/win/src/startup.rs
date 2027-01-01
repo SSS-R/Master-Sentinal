@@ -285,12 +285,14 @@ pub fn start_type(manager: &ServiceHandle, name: &str) -> Option<SERVICE_START_T
 /// needed right now stop without one, and are left out.
 pub fn failed_services() -> Probe<Vec<Service>> {
     const NEVER_STARTED: u32 = 1077;
+    /// Maps was taken out of Windows 11, and its service fails on every PC.
+    const LEFTOVER: &str = "mapsbroker";
     let read = || -> Result<Vec<Service>> {
         let manager = service_manager()?;
         let mut failed: Vec<_> = services(&manager)?
             .into_iter()
             .filter(|(_, s)| !s.running && s.exit_code != 0 && s.exit_code != NEVER_STARTED)
-            .filter(|(name, _)| start_type(&manager, name) == Some(SERVICE_AUTO_START))
+            .filter(|(name, _)| name != LEFTOVER && start_type(&manager, name) == Some(SERVICE_AUTO_START))
             .map(|(name, s)| Service { name, display_name: s.display_name, exit_code: s.exit_code })
             .collect();
         failed.sort_by(|a, b| a.display_name.cmp(&b.display_name));

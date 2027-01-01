@@ -7,11 +7,12 @@ use sentinal_app::{AppWindow, Data, view};
 use sentinal_core::history::Recorder;
 use sentinal_core::model::Live;
 use sentinal_core::report::{Format, Report};
+use sentinal_core::rules::Severity;
 use sentinal_core::tools::{self, Tool, Verdict};
 use sentinal_core::{brand, fmt, redact};
 use sentinal_win as win;
 use slint::{CloseRequestResponse, ComponentHandle, Timer};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -36,6 +37,8 @@ struct App {
     running: RefCell<win::Running>,
     pace: Arc<AtomicU64>,
     live_thread: Thread,
+    /// Started by Windows at sign-in, and the first scan is not done yet.
+    signing_in: Cell<bool>,
 }
 
 thread_local! {
@@ -53,6 +56,7 @@ fn with_app(job: impl FnOnce(&Rc<App>) + Send + 'static) {
 }
 
 pub fn run() {
+    win::show_crashes();
     let Some(_instance) = win::SingleInstance::acquire() else { return };
     let window = AppWindow::new().expect("Windows gave the app no window");
     let store = win::Store::open();
@@ -66,8 +70,10 @@ pub fn run() {
     let folder = store.as_ref().map(|s| s.folder().display().to_string()).unwrap_or_default();
     view::prepare(&window, &folder);
     view::show_settings(&window, &state.settings);
+    window.global::<Data>().set_starts_at_sign_in(win::starts_at_sign_in());
 
-    let pace = Arc::new(AtomicU64::new(PACE_SHOWN_MS));
+    let in_background = std::env::args().any(|a| a == win::BACKGROUND) && state.settings.keep_watching;
+    let pace = Arc::new(AtomicU64::new(if in_background { PACE_HIDDEN_MS } else { PACE_SHOWN_MS }));
     let live_thread = read_live(pace.clone());
     let app = Rc::new(App {
         window,
@@ -80,12 +86,15 @@ pub fn run() {
         running: RefCell::default(),
         pace,
         live_thread,
+        signing_in: Cell::new(in_background),
     });
     APP.set(Some(app.clone()));
     connect(&app);
     app.show_tray();
     app.scan();
-    app.window.show().expect("Windows did not show the window");
+    if !in_background {
+        app.window.show().expect("Windows did not show the window");
+    }
     // The window can be closed while the app keeps watching.
     let _ = slint::run_event_loop_until_quit();
     APP.set(None);
@@ -168,7 +177,8 @@ fn connect(app: &Rc<App>) {
         if app.tool_is_running() {
             return CloseRequestResponse::KeepWindowShown;
         }
-        if app.state.borrow().settings.keep_watching {
+        // Without the icon there would be no way back to the window.
+        if app.state.borrow().settings.keep_watching && app.tray.borrow().is_some() {
             app.set_pace(PACE_HIDDEN_MS);
         } else {
             let _ = slint::quit_event_loop();
@@ -265,7 +275,12 @@ impl App {
     fn warn_about_news(&self) {
         let state = self.state.borrow();
         let mut alerts = self.alerts.borrow_mut();
-        let news = alerts.update(&state.diagnosis, fmt::now());
+        let mut news = alerts.update(&state.diagnosis, fmt::now());
+        // At sign-in, known problems that can wait do not greet the user.
+        if self.signing_in.get() {
+            news.retain(|finding| finding.severity == Severity::Critical);
+            self.signing_in.set(state.scanned_at.is_none());
+        }
         if let (Some(tray), Some(first)) = (&*self.tray.borrow(), news.first()) {
             let more = if news.len() > 1 { format!(" And {} more.", news.len() - 1) } else { String::new() };
             tray.warn(&first.title, &format!("{}{more}", first.action));
@@ -417,7 +432,13 @@ impl App {
 
     fn settings_changed(&self) {
         let settings = view::read_settings(&self.window);
-        self.window.set_theme(self.window.global::<Data>().get_theme());
+        let data = self.window.global::<Data>();
+        let at_sign_in = settings.keep_watching && data.get_starts_at_sign_in();
+        if at_sign_in != win::starts_at_sign_in() {
+            win::start_at_sign_in(at_sign_in);
+        }
+        data.set_starts_at_sign_in(win::starts_at_sign_in());
+        self.window.set_theme(data.get_theme());
         if let Some(store) = &self.store {
             store.save_settings(&settings);
         }

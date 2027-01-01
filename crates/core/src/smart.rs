@@ -141,18 +141,29 @@ impl AtaHealth {
         self.attributes.iter().find(|a| a.id == id)
     }
 
-    pub fn raw(&self, id: u8) -> Option<u64> {
-        self.get(id).map(|a| a.raw)
+    /// The value without the extra numbers that some makers pack into the upper
+    /// bytes, such as minutes beside hours.
+    pub fn value(&self, id: u8) -> Option<u64> {
+        let mask = match id {
+            5 => 0xffff,
+            9 => 0xff_ffff,
+            190 | 194 => 0xff,
+            187 | 197..=199 => 0xffff_ffff,
+            _ => u64::MAX,
+        };
+        self.get(id).map(|a| a.raw & mask)
     }
 
-    /// The low byte holds degrees; the rest often packs minimum and maximum.
+    /// Counters above zero that mean lost or unreadable data. SSDs retire worn
+    /// blocks all their life, and some change the other counters for no reason,
+    /// so for them only reads that failed for good count.
+    pub fn damage(&self, is_ssd: bool) -> impl Iterator<Item = (u8, u64)> {
+        let ids: &[u8] = if is_ssd { &[187] } else { &[5, 187, 197, 198] };
+        ids.iter().filter_map(|id| Some((*id, self.value(*id).filter(|count| *count > 0)?)))
+    }
+
     pub fn temperature_c(&self) -> Option<f32> {
-        [194, 190].iter().filter_map(|id| self.raw(*id)).map(|raw| (raw & 0xff) as f32).find(|c| (1.0..=100.0).contains(c))
-    }
-
-    /// Some makers pack minutes into the upper bytes.
-    pub fn power_on_hours(&self) -> Option<u64> {
-        self.raw(9).map(|raw| raw & 0xffff_ffff)
+        [194, 190].iter().filter_map(|id| self.value(*id)).map(|value| value as f32).find(|c| (1.0..=100.0).contains(c))
     }
 }
 
@@ -169,8 +180,7 @@ pub fn failure_counters(smart: &crate::model::Smart) -> Vec<(&'static str, u64)>
             (199, "interface CRC errors"),
         ]
         .iter()
-        // 187 packs extra data into the upper bytes on some drives.
-        .filter_map(|(id, name)| a.raw(*id).map(|raw| (*name, raw & 0xffff_ffff)))
+        .filter_map(|(id, name)| a.value(*id).map(|value| (*name, value)))
         .collect(),
     }
 }
@@ -234,7 +244,12 @@ mod tests {
 
     #[test]
     fn ata_attributes_thresholds_and_packed_temperature() {
-        let data = ata_page(&[(5, 0x33, 98, 98, 16), (9, 0x32, 60, 60, 0x0012_0000_7530), (194, 0x22, 35, 40, 0x0030_0014_0023)]);
+        let data = ata_page(&[
+            (5, 0x33, 98, 98, 16),
+            (9, 0x32, 60, 60, 0x0012_0000_7530),
+            (187, 0x32, 100, 100, 0x0001_0000_0000),
+            (194, 0x22, 35, 40, 0x0030_0014_0023),
+        ]);
         let mut limits = vec![0u8; 512];
         limits[2] = 5;
         limits[3] = 36;
@@ -242,8 +257,10 @@ mod tests {
         let reallocated = health.get(5).unwrap();
         assert_eq!((reallocated.raw, reallocated.threshold, reallocated.pre_fail), (16, 36, true));
         assert_eq!(health.temperature_c(), Some(35.0));
-        assert_eq!(health.power_on_hours(), Some(30_000));
-        assert_eq!(failure_counters(&Smart::Ata(health)), vec![("reallocated sectors", 16)]);
+        assert_eq!(health.value(9), Some(30_000));
+        assert_eq!(health.damage(false).collect::<Vec<_>>(), [(5, 16)]);
+        assert_eq!(health.damage(true).count(), 0);
+        assert_eq!(failure_counters(&Smart::Ata(health)), vec![("reallocated sectors", 16), ("uncorrectable errors", 0)]);
     }
 
     #[test]

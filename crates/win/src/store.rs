@@ -35,13 +35,19 @@ impl Store {
     }
 
     fn read(&self, name: &str) -> String {
-        fs::read_to_string(self.0.join(name)).unwrap_or_default()
+        // A power cut can leave garbage in the last block. It costs the lines
+        // it hit, not the file.
+        String::from_utf8_lossy(&fs::read(self.0.join(name)).unwrap_or_default()).into_owned()
     }
 
     /// Writes beside the old file and then swaps, so a crash leaves one of the two.
     fn write(&self, name: &str, content: &str) {
         let (target, draft) = (self.0.join(name), self.0.join(format!("{name}.new")));
-        if fs::write(&draft, content).is_ok() {
+        let written = fs::File::create(&draft).and_then(|mut file| {
+            file.write_all(content.as_bytes())?;
+            file.sync_all()
+        });
+        if written.is_ok() {
             let _ = fs::rename(draft, target);
         }
     }

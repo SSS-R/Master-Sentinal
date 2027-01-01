@@ -40,7 +40,7 @@ impl Gpus {
         for index in 0.. {
             // SAFETY: as above.
             let Ok(adapter) = (unsafe { factory.EnumAdapters1(index) }) else { break };
-            if let Some(gpu) = open(&adapter) {
+            if let Some(gpu) = open(&adapter, false) {
                 // One card can be listed again for a second output driver.
                 if !found.iter().any(|g| g.luid == gpu.luid) {
                     found.push(gpu);
@@ -55,7 +55,7 @@ impl Gpus {
     }
 }
 
-fn open(adapter: &IDXGIAdapter1) -> Option<Gpu> {
+fn open(adapter: &IDXGIAdapter1, even_software: bool) -> Option<Gpu> {
     // SAFETY: the interface is valid, and every structure passed to the kernel
     // is initialised and outlives its call.
     unsafe {
@@ -63,7 +63,7 @@ fn open(adapter: &IDXGIAdapter1) -> Option<Gpu> {
         // On a PC without a graphics card, Windows lists its software renderer
         // without that flag.
         let is_software = info.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0 || (info.VendorId, info.DeviceId) == (0x1414, 0x8c);
-        if is_software {
+        if is_software && !even_software {
             return None;
         }
         let mut request = D3DKMT_OPENADAPTERFROMLUID { AdapterLuid: info.AdapterLuid, ..Default::default() };
@@ -166,5 +166,24 @@ impl Gpu {
             // Tenths of a degree. Drivers that do not know answer zero.
             (data.Temperature > 0).then(|| data.Temperature as f32 / 10.0)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Build machines have no graphics card, but Windows' software renderer
+    /// answers the same questions.
+    #[test]
+    fn reads_an_adapter() {
+        // SAFETY: as in `Gpus::find`.
+        let adapter = unsafe { CreateDXGIFactory1::<IDXGIFactory1>().unwrap().EnumAdapters1(0) }.unwrap();
+        let mut gpu = open(&adapter, true).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let load = gpu.read();
+        eprintln!("{} engines, {} segments, {load:?}", gpu.engines, gpu.segments);
+        assert!(!load.name.is_empty());
+        assert!(load.load.is_some_and(|l| (0.0..=100.0).contains(&l)), "{load:?}");
     }
 }

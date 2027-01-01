@@ -170,7 +170,7 @@ fn describe_drive(d: &Drive) -> String {
         )
         .unwrap(),
         Probe::Ok(Smart::Ata(a)) => {
-            if let Some(hours) = a.power_on_hours() {
+            if let Some(hours) = a.value(9) {
                 write!(text, ", {hours} h on").unwrap();
             }
             for (name, value) in crate::smart::failure_counters(&Smart::Ata(a.clone())) {

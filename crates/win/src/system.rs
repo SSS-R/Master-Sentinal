@@ -7,16 +7,18 @@ use sentinal_core::redact::Identity;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, WAIT_ABANDONED, WAIT_OBJECT_0};
+use std::time::{Duration, Instant};
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::SystemInformation::{GetSystemDirectoryW, GetWindowsDirectoryW};
-use windows::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
+use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{FileSaveDialog, IFileSaveDialog, IsUserAnAdmin, SIGDN_FILESYSPATH, ShellExecuteW};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetForegroundWindow, IsIconic, SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow,
+    FindWindowW, GetForegroundWindow, IsIconic, MB_ICONERROR, MessageBoxW, SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow,
 };
 use windows::core::{PCWSTR, Result, w};
+use windows_registry::CURRENT_USER;
 
 pub fn is_elevated() -> bool {
     // SAFETY: no arguments.
@@ -67,6 +69,36 @@ pub fn identity() -> Identity {
     Identity { user: variable("USERNAME"), computer: variable("COMPUTERNAME") }
 }
 
+const SIGN_IN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+/// Starts the app without its window.
+pub const BACKGROUND: &str = "--background";
+
+fn sign_in_command() -> Option<String> {
+    Some(format!("\"{}\" {BACKGROUND}", std::env::current_exe().ok()?.display()))
+}
+
+/// Whether Windows starts this copy of the app when the user signs in.
+pub fn starts_at_sign_in() -> bool {
+    let command = CURRENT_USER.open(SIGN_IN_KEY).and_then(|key| key.get_string(brand::DATA_DIR)).ok();
+    command.is_some() && command == sign_in_command()
+}
+
+pub fn start_at_sign_in(on: bool) {
+    let (Ok(key), Some(command)) = (CURRENT_USER.create(SIGN_IN_KEY), sign_in_command()) else { return };
+    // The switch on the screen shows what is really there afterwards.
+    let _ = if on { key.set_string(brand::DATA_DIR, command) } else { key.remove_value(brand::DATA_DIR) };
+}
+
+/// Without this, a fault would close the app without a word.
+pub fn show_crashes() {
+    std::panic::set_hook(Box::new(|fault| {
+        let text = wide(&format!("{} has a fault and must close.\n\n{fault}\n\nPlease report it at {}", brand::PRODUCT, brand::ISSUES_URL));
+        let title = wide(brand::PRODUCT);
+        // SAFETY: both strings are NUL-terminated and outlive the call.
+        unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(title.as_ptr()), MB_ICONERROR) };
+    }));
+}
+
 /// Keeps a second copy from writing over the first one's history.
 pub struct SingleInstance {
     _mutex: Handle,
@@ -76,22 +108,23 @@ impl SingleInstance {
     /// `None` when another copy runs; that one comes to the front instead.
     pub fn acquire() -> Option<Self> {
         /// A copy that restarts itself as administrator is still closing.
-        const PATIENCE_MS: u32 = 3_000;
+        const PATIENCE: Duration = Duration::from_secs(3);
         let name = wide(&format!("Local\\{}", brand::DATA_DIR));
-        // SAFETY: the name is NUL-terminated.
-        let mutex = Handle(unsafe { CreateMutexW(None, true, PCWSTR(name.as_ptr())) }.ok()?);
-        // SAFETY: read right after the call that sets it.
-        if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-            if tray::wake_other_copy() {
-                return None;
-            }
-            // SAFETY: the handle is valid.
-            let waited = unsafe { WaitForSingleObject(mutex.0, PATIENCE_MS) };
-            if waited != WAIT_OBJECT_0 && waited != WAIT_ABANDONED {
-                return None;
+        let start = Instant::now();
+        loop {
+            // The mutex is gone once the last copy has closed, so being the one
+            // that makes it is enough. A copy with more rights than this one
+            // refuses to share it.
+            // SAFETY: the name is NUL-terminated.
+            let mutex = unsafe { CreateMutexW(None, true, PCWSTR(name.as_ptr())) }.map(Handle);
+            // SAFETY: read right after the call that sets it.
+            let is_new = unsafe { GetLastError() } != ERROR_ALREADY_EXISTS;
+            match mutex {
+                Ok(mutex) if is_new => return Some(Self { _mutex: mutex }),
+                _ if tray::wake_other_copy() || start.elapsed() > PATIENCE => return None,
+                _ => std::thread::sleep(Duration::from_millis(50)),
             }
         }
-        Some(Self { _mutex: mutex })
     }
 }
 

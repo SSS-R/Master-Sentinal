@@ -23,13 +23,14 @@ impl Structure<'_> {
     }
     /// Strings are numbered from 1; board makers leave placeholders in them.
     fn string(&self, at: usize) -> String {
-        const PLACEHOLDERS: [&str; 7] = [
+        const PLACEHOLDERS: [&str; 8] = [
             "to be filled by o.e.m.",
             "default string",
             "system manufacturer",
             "system product name",
             "not specified",
             "unknown",
+            "none",
             "o.e.m.",
         ];
         let text = match self.byte(at) {

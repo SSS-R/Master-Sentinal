@@ -262,6 +262,8 @@ fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Fin
     for drive in deep.drives.ok().into_iter().flatten() {
         let name = drive_name(drive);
         let mut bad = Vec::new();
+        // The drive or Windows says itself that it is failing.
+        let mut urgent = false;
         let mut worn = Vec::new();
         let mut interface_errors = 0;
 
@@ -274,6 +276,7 @@ fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Fin
                     (0x10, "The drive's power-loss protection has failed"),
                 ];
                 bad.extend(FLAGS.iter().filter(|(bit, _)| n.critical_warning & bit != 0).map(|(_, text)| text.to_string()));
+                urgent = !bad.is_empty();
                 if n.media_errors > 0 {
                     bad.push(format!("{} media errors: data that could not be read back correctly", n.media_errors));
                 }
@@ -285,24 +288,25 @@ fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Fin
                 for a in &ata.attributes {
                     if a.pre_fail && a.threshold > 0 && a.current <= a.threshold {
                         bad.push(format!("{} is at {}, at or below the maker's failure limit of {}", a.name, a.current, a.threshold));
+                        urgent = true;
                     }
                 }
-                for (id, what) in [
-                    (5, "bad spots already replaced with spares"),
-                    (187, "reads that failed even after error correction"),
-                    (197, "spots it cannot read right now"),
-                    (198, "bad spots found by its own scan"),
-                ] {
-                    if let Some(count) = ata.raw(id).filter(|raw| *raw > 0) {
-                        bad.push(format!("{count} {what}"));
-                    }
-                }
-                interface_errors = ata.raw(199).unwrap_or(0);
+                bad.extend(ata.damage(drive.is_ssd == Some(true)).map(|(id, count)| {
+                    let what = match id {
+                        5 => "bad spots already replaced with spares",
+                        187 => "reads that failed even after error correction",
+                        197 => "spots it cannot read right now",
+                        _ => "bad spots found by its own scan",
+                    };
+                    format!("{count} {what}")
+                }));
+                interface_errors = ata.value(199).unwrap_or(0);
             }
             None => {}
         }
         if let Some(status) = drive.windows_status.as_deref().filter(|s| matches!(*s, "Warning" | "Unhealthy")) {
             bad.push(format!("Windows reports this drive as {status}"));
+            urgent |= status == "Unhealthy";
         }
         let grown: Vec<_> = growth
             .iter()
@@ -315,14 +319,7 @@ fn drives(deep: &Deep, settings: &Settings, growth: &[Growth], out: &mut Vec<Fin
             failing.push(drive.index);
             let subject = drive_subject(drive.index);
             let errors = events.iter().filter(|e| e.kind == CrashKind::DiskError && e.subject == subject).count();
-            let severity = if getting_worse
-                || errors > 0
-                || bad.iter().any(|b| b.starts_with("The drive") || b.contains("failure limit") || b.contains("Unhealthy"))
-            {
-                Severity::Critical
-            } else {
-                Severity::Warning
-            };
+            let severity = if urgent || getting_worse || errors > 0 { Severity::Critical } else { Severity::Warning };
             bad.extend(grown);
             if errors > 0 {
                 bad.push(format!("{} in Windows' own log when reading or writing", fmt::plural(errors as i64, "error")));
@@ -945,6 +942,11 @@ mod tests {
         assert_eq!(steady.findings[0].severity, Severity::Warning);
         let rising = diagnose(&snapshot(ata(5, 9)), &Settings::default(), &[growth("reallocated sectors")], NOW);
         assert_eq!(rising.findings[0].severity, Severity::Critical);
+
+        // Worn blocks are normal on an SSD.
+        let mut ssd = drive(Probe::Ok(ata(5, 9)));
+        ssd.is_ssd = Some(true);
+        assert!(run(&with_deep(Deep { drives: Probe::Ok(vec![ssd]), ..Default::default() })).findings.is_empty());
 
         assert!(run(&snapshot(ata(199, 40))).findings.is_empty());
         let cable = diagnose(&snapshot(ata(199, 40)), &Settings::default(), &[growth("interface CRC errors")], NOW);

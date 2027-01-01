@@ -47,7 +47,7 @@ impl Running {
 pub fn run_tool(tool: Tool, volume: &str, running: &Running, mut progress: impl FnMut(u8)) -> Outcome {
     let fail = |summary: String| Outcome { verdict: Verdict::Failed, summary };
     let info = tool.info();
-    let report = report_path();
+    let Some(report) = report_path() else { return fail("Windows gave no name for the report.".into()) };
     let mut arguments = Vec::new();
     for argument in info.arguments {
         arguments.push(match *argument {
@@ -138,8 +138,8 @@ pub fn run_tool(tool: Tool, volume: &str, running: &Running, mut progress: impl 
 
 /// A name that nobody can guess, so nobody can put a trap there for a tool
 /// that writes with administrator rights.
-fn report_path() -> PathBuf {
-    // SAFETY: no arguments. A failure leaves the all-zero id, which is still unique per run.
-    let id = unsafe { CoCreateGuid() }.unwrap_or_default();
-    std::env::temp_dir().join(format!("{:032x}.html", id.to_u128()))
+fn report_path() -> Option<PathBuf> {
+    // SAFETY: no arguments.
+    let id = unsafe { CoCreateGuid() }.ok()?;
+    Some(std::env::temp_dir().join(format!("{:032x}.html", id.to_u128())))
 }

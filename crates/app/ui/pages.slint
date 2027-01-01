@@ -49,6 +49,7 @@ export global Data {
     in property <string> data-folder;
     in-out property <int> theme;
     in-out property <bool> keep-watching;
+    in-out property <bool> starts-at-sign-in;
     in-out property <int> gpu-warn;
     in-out property <int> drive-warn;
     in-out property <int> free-warn;
@@ -728,6 +729,12 @@ export component SettingsPage inherits Body {
         CheckBox {
             text: "Keep watching after I close the window, and warn me about new problems";
             checked <=> Data.keep-watching;
+            toggled => { Data.settings-changed(); }
+        }
+        CheckBox {
+            text: "Also start with Windows, without opening the window";
+            enabled: Data.keep-watching;
+            checked <=> Data.starts-at-sign-in;
             toggled => { Data.settings-changed(); }
         }
         CheckBox {
