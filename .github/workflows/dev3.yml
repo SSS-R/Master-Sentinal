@@ -14,16 +14,9 @@ jobs:
       fail-fast: false
       matrix: { scene: [warn] }
     env: { GH_TOKEN: "${{ github.token }}" }
-    steps: &steps
+    steps:
       - uses: actions/checkout@v4
       - shell: powershell
         run: gh run download 53200503849 -n exe -D exe
       - shell: powershell
         run: ./.github/dev/win11.ps1 -Scene ${{ matrix.scene }}
-  w10:
-    runs-on: windows-2022
-    timeout-minutes: 15
-    strategy:
-      matrix: { scene: [warn] }
-    env: { GH_TOKEN: "${{ github.token }}" }
-    steps: *steps

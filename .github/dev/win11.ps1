@@ -63,13 +63,14 @@ if ($Scene -eq 'warn') {
   Set-Date (Get-Date).AddHours(3) | Out-Null; Stop-Process -Name explorer -Force; Start-Sleep 12; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }
   Clear-Desk
   $s = 0; [Q]::SHQueryUserNotificationState([ref]$s) | Out-Null; "@@ notification state $s"
-  StartNormal $gui; Front; Click 'Settings'; Click 'Keep watching after I close the window, and warn me about new problems'; Start-Sleep 8
-  (App).CloseMainWindow() | Out-Null; Start-Sleep 5
+  Add-Type -Namespace K -Name B -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);'
+  function Centre { foreach ($k in @(0x5B,0),@(0x4E,0),@(0x4E,2),@(0x5B,2)) { [K.B]::keybd_event($k[0],0,$k[1],[UIntPtr]::Zero) }; Start-Sleep 3 }
+  Centre; Shot 'dnd-on' 1280 1024; [Windows.Forms.Cursor]::Position = New-Object Drawing.Point 913,33; Start-Sleep -Milliseconds 200; [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep 2; Shot 'dnd-off' 1280 1024; Centre; Clear-Desk
+  StartNormal $gui; Front; Click 'Settings'; Click 'Keep watching after I close the window, and warn me about new problems'; Start-Sleep 8; Shot 'warn-set'
+  (App).CloseMainWindow() | Out-Null; Start-Sleep 5; Elev
   $free = (Get-PSDrive C).Free; fsutil file createnew C:\fill.bin ($free - 9GB); "C: free $([int]((Get-PSDrive C).Free/1GB)) GB"
   1..4 | % { Start-Sleep 5; Shot "warn$_" 1280 1024 }
-  $n = if ([Environment]::OSVersion.Version.Build -ge 22000) { 0x4E } else { 0x41 }
-  Add-Type -Namespace K -Name B -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);'
-  [K.B]::keybd_event(0x5B,0,0,[UIntPtr]::Zero); [K.B]::keybd_event($n,0,0,[UIntPtr]::Zero); [K.B]::keybd_event($n,0,2,[UIntPtr]::Zero); [K.B]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'warn-centre' 1280 1024
+  Centre; Shot 'warn-centre' 1280 1024; Centre
   Remove-Item C:\fill.bin
   [Q]::SHQueryUserNotificationState([ref]$s) | Out-Null; "@@ notification state $s"
 }
