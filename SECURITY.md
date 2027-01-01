@@ -18,7 +18,10 @@ It starts with normal rights. Some checks need more, and the app names them.
 | Repair the Windows image, repair Windows files, disk check | administrator | yes, after you confirm |
 | Memory test, Driver Verifier | administrator | opens Windows' own tool, which asks again |
 
-There is no kernel driver, no service and no scheduled task.
+There is no kernel driver, no service and no scheduled task. If you tick "Also
+start with Windows" under Settings, the app adds itself to your startup apps,
+in the registry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+Unticking it takes the entry out again.
 
 ## Connections
 

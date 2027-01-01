@@ -25,6 +25,7 @@ to each feature of version 1, and why.
   displays below their best refresh rate, devices with driver problems,
   battery wear, startup entries that point to a missing program.
 - **Copy as text** for forum posts, and `sentinal.exe` for scripts.
+- "Keep watching" warns from the notification area, and can start with Windows.
 - Dark mode, and full use by keyboard and screen reader.
 
 ### Changed
