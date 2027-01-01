@@ -124,7 +124,7 @@ fn protection(root: &[u16]) -> Result<i32> {
 fn secure_boot() -> Probe<SecureBoot> {
     let control = r"SYSTEM\CurrentControlSet\Control\SecureBoot";
     let Ok(state) = LOCAL_MACHINE.open(format!(r"{control}\State")).and_then(|k| k.get_u32("UEFISecureBootEnabled")) else {
-        return Probe::Unsupported("this PC starts in the old BIOS mode".into());
+        return Probe::Unsupported("Windows does not report it, as on a PC that starts in the old BIOS mode".into());
     };
     let servicing = LOCAL_MACHINE.open(format!(r"{control}\Servicing"));
     let certificates = servicing.as_ref().ok().and_then(|k| k.get_string("UEFICA2023Status").ok()).unwrap_or_default();

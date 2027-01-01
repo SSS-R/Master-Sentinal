@@ -13,13 +13,16 @@ pub struct Identity {
 
 /// Shorter names would blank out parts of ordinary words.
 const SHORTEST_NAME: usize = 3;
+/// These names say nothing about who it is, and stand inside ordinary words
+/// such as "administrator".
+const COMMON_NAMES: [&str; 6] = ["admin", "administrator", "owner", "system", "user", "windows"];
 
 const SERIAL_FIELDS: [&str; 2] = ["serial", "board_serial"];
 
 pub fn text(input: &str, identity: &Identity) -> String {
     let mut output = hide_profile_folders(input);
     for (name, placeholder) in [(&identity.computer, "[PC]"), (&identity.user, "[USER]")] {
-        if name.chars().count() >= SHORTEST_NAME {
+        if name.chars().count() >= SHORTEST_NAME && !COMMON_NAMES.iter().any(|common| name.eq_ignore_ascii_case(common)) {
             output = replace_ignoring_case(&output, name, placeholder);
         }
     }
@@ -107,6 +110,8 @@ mod tests {
         assert_eq!(text("no names: Ünïcode", &me()), "no names: Ünïcode");
         let short = Identity { user: "al".into(), computer: String::new() };
         assert_eq!(text("signal", &short), "signal");
+        let common = Identity { user: "Admin".into(), computer: String::new() };
+        assert_eq!(text("Restart as administrator", &common), "Restart as administrator");
     }
 
     #[test]

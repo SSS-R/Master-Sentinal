@@ -65,14 +65,14 @@ pub fn run_tool(tool: Tool, volume: &str, running: &Running, mut progress: impl 
     if info.own_window {
         return match command.spawn() {
             Ok(_) => Outcome { verdict: Verdict::Good, summary: "Opened in its own window.".into() },
-            Err(error) => fail(format!("Windows did not start it: {error}")),
+            Err(error) => fail(not_started(&error)),
         };
     }
 
     let started = command.creation_flags(CREATE_NO_WINDOW.0).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
     let mut child = match started {
         Ok(child) => child,
-        Err(error) => return fail(format!("Windows did not start it: {error}")),
+        Err(error) => return fail(not_started(&error)),
     };
     // SAFETY: both handles are valid; the job is new and unnamed.
     let job = unsafe { CreateJobObjectW(None, PCWSTR::null()) }.map(Handle);
@@ -138,6 +138,13 @@ pub fn run_tool(tool: Tool, volume: &str, running: &Running, mut progress: impl 
 
 /// A name that nobody can guess, so nobody can put a trap there for a tool
 /// that writes with administrator rights.
+fn not_started(error: &std::io::Error) -> String {
+    match error.kind() {
+        std::io::ErrorKind::NotFound => "This Windows edition does not include this tool.".into(),
+        _ => format!("Windows did not start it: {error}"),
+    }
+}
+
 fn report_path() -> Option<PathBuf> {
     // SAFETY: no arguments.
     let id = unsafe { CoCreateGuid() }.ok()?;
