@@ -8,14 +8,16 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, RECT};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::SystemInformation::{GetSystemDirectoryW, GetWindowsDirectoryW};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{FileSaveDialog, IFileSaveDialog, IsUserAnAdmin, SIGDN_FILESYSPATH, ShellExecuteW};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetForegroundWindow, IsIconic, MB_ICONERROR, MessageBoxW, SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow,
+    FindWindowW, GetForegroundWindow, GetWindowRect, IsIconic, MB_ICONERROR, MessageBoxW, SW_RESTORE, SW_SHOWNORMAL, SWP_NOACTIVATE,
+    SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindow,
 };
 use windows::core::{PCWSTR, Result, w};
 use windows_registry::CURRENT_USER;
@@ -128,16 +130,42 @@ impl SingleInstance {
     }
 }
 
+fn own_window() -> Option<HWND> {
+    let title = wide(brand::PRODUCT);
+    // SAFETY: the title is NUL-terminated.
+    unsafe { FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) }.ok()
+}
+
 /// Puts this app's own window in front of the others.
 pub fn bring_to_front() {
-    let title = wide(brand::PRODUCT);
-    // SAFETY: the title is NUL-terminated; a window that is gone is an error, not a fault.
+    let Some(window) = own_window() else { return };
+    // SAFETY: a window that is gone is an error, not a fault.
     unsafe {
-        if let Ok(window) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) {
-            if IsIconic(window).as_bool() {
-                let _ = ShowWindow(window, SW_RESTORE);
-            }
-            let _ = SetForegroundWindow(window);
+        if IsIconic(window).as_bool() {
+            let _ = ShowWindow(window, SW_RESTORE);
+        }
+        let _ = SetForegroundWindow(window);
+    }
+}
+
+/// Shrinks and moves the window where the screen has no room for all of it, as
+/// on many laptops.
+pub fn fit_to_screen() {
+    let Some(window) = own_window() else { return };
+    let (mut now, mut screen) = (RECT::default(), MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() });
+    // SAFETY: both structures outlive the calls, and the second carries its size.
+    unsafe {
+        if GetWindowRect(window, &mut now).is_err()
+            || !GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mut screen).as_bool()
+        {
+            return;
+        }
+        let room = screen.rcWork;
+        let width = (now.right - now.left).min(room.right - room.left);
+        let height = (now.bottom - now.top).min(room.bottom - room.top);
+        let (left, top) = (now.left.clamp(room.left, room.right - width), now.top.clamp(room.top, room.bottom - height));
+        if (RECT { left, top, right: left + width, bottom: top + height }) != now {
+            let _ = SetWindowPos(window, None, left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
         }
     }
 }

@@ -94,6 +94,7 @@ pub fn run() {
     app.scan();
     if !in_background {
         app.window.show().expect("Windows did not show the window");
+        with_app(|_| win::fit_to_screen());
     }
     // The window can be closed while the app keeps watching.
     let _ = slint::run_event_loop_until_quit();
@@ -215,6 +216,7 @@ impl App {
 
     fn open_window(&self) {
         let _ = self.window.show();
+        win::fit_to_screen();
         win::bring_to_front();
         self.set_pace(PACE_SHOWN_MS);
         self.refresh_all();

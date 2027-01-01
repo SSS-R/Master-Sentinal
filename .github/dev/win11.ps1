@@ -6,7 +6,7 @@ New-Item -Force HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE | Out-Null; Set-I
 function Clear-Desk { Get-Process WWAHost,UserOOBEBroker,CloudExperienceHost*,WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3; Get-Process WindowsTerminal,StartMenuExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
 Clear-Desk
 "@@ on the desktop: $((Get-Process -Id ([P]::At(500,300))).Name); $((Get-Process | ? { $_.Name -match 'OOBE|Experience|WWA|FrameHost' }).Name -join ' ')"
-try { Set-DisplayResolution -Width 1280 -Height 1024 -Force } catch { }
+if ($Scene -ne 'look') { try { Set-DisplayResolution -Width 1280 -Height 1024 -Force } catch { } }
 if ($Scene -eq 'events') {
   # Real records through Windows' own logging, the way drivers write them.
   function Put($source, $code, $type, [string[]] $text) {
@@ -32,6 +32,7 @@ if ($Scene -eq 'events') {
   StartNormal $gui; Front; Shot 'w11-overview'; Click 'Crashes'; Shot 'w11-crashes'; Click 'Drives'; Shot 'w11-drives'; Click 'Security'; Shot 'w11-security'
 }
 if ($Scene -eq 'look') {
+  Start-Process $gui; Start-Sleep 6; $r = [Windows.Automation.AutomationElement]::FromHandle((App).MainWindowHandle).Current.BoundingRectangle; "@@ first window $r on a screen of $([Windows.Forms.Screen]::PrimaryScreen.WorkingArea)"; Shot 'first' 1280 1024; Stop-Process -Name MasterSentinal; Start-Sleep 1
   & $cli; "exit $LASTEXITCODE"; StartNormal $gui; Front; Shot 'w10-overview' 1280 1024; foreach ($page in 'Live','Hardware') { Click $page; Start-Sleep 2; Shot "w10-$page" }; Click 'Settings'; Click 'Keep watching after I close the window, and warn me about new problems'; Shot 'w10-Settings'; (App).CloseMainWindow() | Out-Null; Start-Sleep 5; Elev; Shot 'w10-tray' 1280 1024
 }
 if ($Scene -eq 'admin') {
